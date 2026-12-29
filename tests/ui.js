@@ -1,0 +1,23 @@
+'use strict';
+const {parseLibrary, sharedFiles} = require('../ui/pages/model');
+function check(value,description) {
+  if (!value) throw Error(description);
+}
+const extracted = {mods:[{fileName:'One',displayname:'Test One',author:'Sam',version:'1.0'},{fileName:'Two'}]};
+const db = {documents:[{fields:{name:{stringValue:'Test One'},author:{stringValue:'Sam'},
+  version:{stringValue:'1.2'},files:{mapValue:{fields:{exmodz:{stringValue:'https://github.com/example'}}}}}}]};
+const library = parseLibrary(extracted,db,'Includes the following mods:\r\nTwo\r\nTest One\r\nMergeOption-Test\r\n',
+  key=>({Rows:[{CurrentFile:key==='One'?'Items.json':'items.json'},{CurrentFile:'Items.json'}]}));
+check(library.local[0].catalog_version==='1.2','Catalog match');
+check(library.catalog[0].local_version==='1.0','Local match');
+check(library.catalog[0].url==='https://github.com/example','EXMODZ metadata');
+check(library.merged.length===3 && library.merged[0].key==='Two','Merge history order');
+check(sharedFiles(library.local).length===1,'Shared file check');
+check(sharedFiles([library.local[1]]).length===0,'No self-overlap');
+check(parseLibrary(extracted,db,'',()=>null).local.every(item=>item.missing),'Missing EXMOD');
+let rejected=false;
+try {parseLibrary({mods:[{fileName:'../invalid'}]},db,'',()=>null);} catch {rejected=true;}
+check(rejected,'Invalid path accepted');
+console.log('Model checks passed.');
+
+new Function(require('node:fs').readFileSync('ui/pages/app.js','utf8'));

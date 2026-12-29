@@ -1,0 +1,11 @@
+sdk/
+__pycache__/
+*.pyc
+*.exe
+*.pak
+*.EXMOD
+*.EXMODZ
+*.ini
+mods.json
+ExtractedMods.json
+LastMergedMods.txt

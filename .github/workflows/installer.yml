@@ -1,0 +1,62 @@
+name: Windows installer
+on:
+  push:
+    branches: [main]
+    paths: [release/0.0.1.txt, .github/workflows/installer.yml]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-2022
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: ecxogames/edk
+          ref: c0b09d61cab179feecb1cb166ed3cccb740d5ad0
+          path: sdk
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11.9'
+      - name: Test and package IMM
+        run: |
+          python -m unittest discover -s tests
+          if ($LASTEXITCODE) { exit 1 }
+          node tests/ui.js
+          if ($LASTEXITCODE) { exit 1 }
+          if (!(Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) { choco install innosetup -y --no-progress }
+          python build.py
+          if ($LASTEXITCODE) { exit 1 }
+          $destination = Join-Path $env:RUNNER_TEMP "IMM Installed"
+          $setup = Start-Process -FilePath .\sdk\dist\IMM-Setup-0.0.1.exe -ArgumentList "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /DIR=`"$destination`"" -Wait -PassThru -WindowStyle Hidden
+          if ($setup.ExitCode -ne 0) { throw "Setup failed $($setup.ExitCode)" }
+          foreach ($file in "IMM.exe","app.pak","properties.config","python311.dll") {
+            if (!(Test-Path (Join-Path $destination $file))) { throw "Missing installed file $file" }
+          }
+          Write-Host "Silent install passed"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: IMM-Setup
+          path: sdk/dist/IMM-Setup-0.0.1.exe
+          if-no-files-found: error
+  release:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: IMM-Setup
+      - name: Publish Windows installer
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          test -s IMM-Setup-0.0.1.exe
+          sha256sum IMM-Setup-0.0.1.exe > SHA256SUMS.txt
+          gh release create 0.0.1 IMM-Setup-0.0.1.exe SHA256SUMS.txt --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title 0.0.1 --notes "Louxav Studio IMM for Windows x64. Install with IMM-Setup-0.0.1.exe. Requires WebView2 and an existing Jimk72 IMM installation. Includes the EDK desktop interface, catalog, merge planner and package controls. Use original IMM for imports, merges, database refreshes and updates. Unsigned installer."
