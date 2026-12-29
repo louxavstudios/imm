@@ -91,7 +91,6 @@ function details() {
       paragraph(metadata(item)+' · '+badge(item));
       const verb=item.disabled?'Enable':'Disable';
       action(verb+' package',async ()=>{
-        if (!confirm(verb+' '+item.name+' by renaming it? Close Icarus and IMM first.')) return;
         const result=await request('toggle',{name:item.name});
         await refresh();
         notice(result.message);
@@ -185,7 +184,7 @@ find('#choose').onclick=safely(async()=>{
     list.replaceChildren();
     panel.replaceChildren();
     await refresh();
-    find('#version').textContent='IMM '+(await request('version')).installed;
+    find('#version').textContent='Original IMM '+(await request('version')).installed;
   }
 });
 find('#refresh').onclick=safely(refresh);
@@ -194,11 +193,75 @@ find('#game').onclick=safely(()=>request('game'));
 find('#updates').onclick=safely(async()=>{
   notice('Checking the IMM update feed…');
   const result=await request('updates');
-  find('#version').textContent='IMM '+result.installed;
+  find('#version').textContent='Original IMM '+result.installed;
   notice(result.installed===result.latest?'IMM is up to date.':
     'Installed '+result.installed+' · Official feed '+result.latest+' · Open original IMM to run its updater.');
 });
 safely(async()=>{
   await refresh();
-  find('#version').textContent='IMM '+(await request('version')).installed;
+  find('#version').textContent='Original IMM '+(await request('version')).installed;
 })();
+
+const titlebar = find('#titlebar');
+titlebar.onmousedown = event => {
+  if (event.button===0 && !event.target.closest('button,label,nav')) window.dragWindow();
+};
+titlebar.ondblclick = event => {
+  if (!event.target.closest('button,label,nav')) window.windowMaximize();
+};
+find('#minimize').onclick=()=>window.windowMinimize();
+find('#maximize').onclick=()=>window.windowMaximize();
+find('#close').onclick=()=>window.windowClose();
+function syncWindowIcon() {
+  const maximized = window.outerWidth >= screen.availWidth && window.outerHeight >= screen.availHeight;
+  find('#maximize').textContent = maximized ? '\uE923' : '\uE922';
+}
+window.addEventListener('resize',syncWindowIcon);
+syncWindowIcon();
+
+const update_status = find('#update_status');
+let checking = false;
+async function checkMirror(manual) {
+  if (checking) return;
+  checking = true;
+  find('#mirror').disabled=true;
+  update_status.textContent = manual ? 'Checking Louxav releases…' : '';
+  try {
+    let operation='check';
+    while (true) {
+      const result = await request('mirror',{operation});
+      if (result.status==='available') {
+        operation='install';
+        continue;
+      }
+      if (result.status==='ready') {
+        operation='launch';
+        continue;
+      }
+      if (result.status==='launched') {
+        window.windowClose();
+        return;
+      }
+      if (result.status==='error') throw Error(result.error);
+      if (result.status==='current' || result.status==='deferred') {
+        update_status.textContent = result.status==='deferred' ? 'Update postponed until the next check.' :
+          manual ? 'Louxav IMM is up to date.' : '';
+        return;
+      }
+      if (result.status==='downloading') update_status.textContent='Downloading and verifying the Louxav installer…';
+      await new Promise(resolve=>setTimeout(resolve,650));
+      operation='status';
+    }
+  } catch (error) {
+    update_status.textContent=error.message+' ';
+    const anchor=element('a','View releases ↗',update_status);
+    anchor.href='https://github.com/louxavstudios/imm/releases/latest';
+    anchor.target='_blank';
+    anchor.rel='noopener noreferrer';
+  } finally {
+    checking=false;
+    find('#mirror').disabled=false;
+  }
+}
+find('#mirror').onclick=()=>checkMirror(true);
+checkMirror(false);
