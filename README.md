@@ -7,6 +7,7 @@ A Windows desktop front end for [Jimk72’s Icarus Mod Manager](https://github.c
 Download **IMM-Setup-0.0.1.exe** from [Releases](https://github.com/louxavstudios/imm/releases). Requires 64-bit Windows, Microsoft Edge WebView2 Runtime and a trusted original IMM installation. Launch IMM from Start. Use **Locate IMM** if your installation is not detected. Your folder selection is saved under %LOCALAPPDATA%\Louxav\IMM.
 
 
+## What works
 
 - Search extracted mods, descriptions and the cached catalog. Press / to search. The refresh icon rereads disk after IMM changes. Version differences are exact string comparisons by matching author and name, not upgrade recommendations.
 - Open GitHub EXMODZ downloads and author notes from catalog records that expose supported links. Review third-party mods before importing them.

@@ -49,7 +49,16 @@ if 'IMM_DESKTOP_STARTUP' not in source:
     main.write_text(source, encoding='utf8')
 
 sys.path.insert(0, str(SDK))
-from engine.tooling import build, setup
+from engine.tooling import build, setup, frontend
+# This UI uses plain CSS and JS. Keep relative links intact instead of
+# compiling the upstream example project's Tailwind bundle.
+frontend._tailwind_enabled = lambda: False
+frontend.ensure_frontend_dependencies = lambda **kwargs: None
+# The backend only imports the standard library.
+def install_dependencies(dist, lines):
+    if build.has_installable_requirements(lines):
+        raise RuntimeError('Review runtime requirements before adding third-party dependencies')
+build._install_embedded_requirements = install_dependencies
 if not Path('engine/webview2/WebView2.h').exists():
     setup.download_webview2_headers()
 if not build.find_inno_setup():
