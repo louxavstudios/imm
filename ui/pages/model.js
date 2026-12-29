@@ -9,24 +9,34 @@ function parseLibrary(extracted, database, history, read_detail) {
       throw Error('Invalid extracted mod filename.');
     const detail = read_detail(key);
     return {
-      key, name: entry.displayname || entry.name || key,
+      key, image:detail?.art || detail?.imageURL, readme:detail?.readmeURL, week:detail?.week, name: entry.displayname || entry.name || key,
       author: entry.author || detail?.author || '', version: entry.version || detail?.version || '',
       description: detail?.description || '', missing: !detail,
       files: [...new Set((detail?.Rows || []).map(row => row.CurrentFile).filter(Boolean))]
     };
   });
   const catalog = [];
-  for (const {fields} of database.documents) {
+  for (const {fields,createTime,updateTime} of database.documents) {
     const read = key => fields?.[key]?.stringValue || '';
     const name = read('name');
     if (!name) continue;
     const author = read('author'), version = read('version');
     const match = local.find(item => author && item.author.toLowerCase() === author.toLowerCase()
       && item.name.toLowerCase() === name.toLowerCase());
-    if (match) match.catalog_version = version;
-    catalog.push({name, author, version, description: read('description'),
-      compatibility: read('compatibility'), local_version: match?.version,
-      url: fields.files?.mapValue?.fields?.exmodz?.stringValue || '', readme: read('readmeURL')});
+    const formats = fields.files?.mapValue?.fields || {};
+    const item = {name, author, version, description:read('description'), image:read('imageURL'),
+      compatibility:read('compatibility'), local_version:match?.version, createTime, updateTime,
+      readme:read('readmeURL'), downloads:Object.fromEntries(['exmodz','pak','zip']
+        .filter(type=>formats[type]?.stringValue).map(type=>[type,formats[type].stringValue]))};
+    item.url=item.downloads.exmodz;
+    if (match) {
+      match.catalog_version=version;
+      for (const field of ['image','readme','description','compatibility','downloads','createTime','updateTime'])
+        match[field] ||= item[field];
+      item.image ||= match.image;
+      item.files=match.files;
+    }
+    catalog.push(item);
   }
   const merged = history.split(/\r?\n/).map(line => line.trim())
     .filter(line => line && !line.endsWith(':')).map(name =>
