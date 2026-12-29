@@ -5,6 +5,8 @@ const search = find('#search'), list = find('#items'), panel = find('aside');
 let config, preview, view='details';
 let data, active = 'catalog', selected, warnings = '';
 let filters_open=false;
+const filter_values=Object.fromEntries(Object.keys(catalog_fields).map(key=>[key,new Set()]));
+const sorts=[];
 function element(tag,text,parent) {
   const node = document.createElement(tag);
   node.textContent = text;
@@ -28,12 +30,14 @@ function safely(action) {
 const fallback='https://static.vecteezy.com/system/resources/thumbnails/004/141/669/small/no-photo-or-blank-image-icon-loading-images-or-missing-image-mark-image-not-available-or-image-coming-soon-sign-simple-nature-silhouette-in-frame-isolated-illustration-vector.jpg';
 const menu=find('#menu');
 function toggleMenu(open) {
+  if (open) toggleFilters(false);
   menu.hidden=!open;
   find('#help').setAttribute('aria-expanded',String(open));
 }
 find('#help').onclick=()=>toggleMenu(menu.hidden);
 document.addEventListener('pointerdown',event=>{
   if (!event.target.closest('#menu,#help')) toggleMenu(false);
+  if (!event.target.closest('#filters,#filter_toggle')) toggleFilters(false);
 });
 menu.addEventListener('click',event=>{
   if (event.target.closest('button')) toggleMenu(false);
@@ -146,11 +150,11 @@ function render() {
   find('#share').hidden=active!=='local';
   find('#title').textContent=tabs[active];
   find('#filter_toggle').hidden=active!=='catalog';
-  find('#filters').hidden=active!=='catalog'||!filters_open;
+  if (active!=='catalog') toggleFilters(false);
   if (!data) return;
   const term=search.value.toLowerCase().trim();
   let items=data[active].filter(item=>[item.name,item.author,item.description].join(' ').toLowerCase().includes(term));
-  if (active==='catalog') items=filterCatalog(items,readFilters(),find('#sort').value);
+  if (active==='catalog') items=filterCatalog(items,readFilters(),sorts);
   if (!items.includes(selected)) selected=items[0];
   find('#summary').textContent=items.length;
   list.replaceChildren();
@@ -302,36 +306,137 @@ async function refresh(manual=false) {
   render();
   if (warnings && (manual || warnings!==previous_warnings)) await report(warnings,true);
 }
-function readFilters() {
-  return Object.fromEntries(Object.keys(catalog_fields).map(key=>[key,find('#filter_'+key).value]));
+const filter_menu=find('#filters'), filter_toggle=find('#filter_toggle');
+const labels={author:'Author',version:'Version',compatibility:'Compatibility',format:'Available Format'};
+const category_views={};
+
+function positionFilters() {
+  if (!filters_open) return;
+  const box=filter_toggle.getBoundingClientRect();
+  filter_menu.style.left=Math.max(8,Math.min(box.right-filter_menu.offsetWidth,innerWidth-filter_menu.offsetWidth-8))+'px';
 }
-function populateFilters() {
-  for (const key of Object.keys(catalog_fields)) {
-    const select=find('#filter_'+key);
-    const previous=select.value;
-    const all=element('option','All',document.createDocumentFragment());
-    all.value='';
-    select.replaceChildren(all);
-    for (const value of choices(data.catalog,key)) {
-      const option=element('option',value,select);
-      option.value=value;
+function toggleFilters(open) {
+  filters_open=open;
+  filter_menu.hidden=!open;
+  filter_toggle.setAttribute('aria-expanded',String(open));
+  if (open) {toggleMenu(false);positionFilters();}
+}
+filter_toggle.onclick=()=>toggleFilters(!filters_open);
+window.addEventListener('resize',positionFilters);
+
+function readFilters() {
+  return Object.fromEntries(Object.entries(filter_values).map(([key,values])=>[key,[...values]]));
+}
+function updateCategories() {
+  let active_count=sorts.length;
+  for (const key of Object.keys(labels)) {
+    const state=category_views[key], values=filter_values[key];
+    const priority=sorts.findIndex(sort=>sort.field===key);
+    const direction=sorts[priority]?.direction||'';
+    active_count+=values.size;
+    for (const button of state.sort.children) button.setAttribute('aria-pressed',String(button.dataset.direction===direction));
+    state.status.textContent=[priority>=0?'Sort '+(priority+1)+(direction==='asc'?' ↑':' ↓'):'',values.size?values.size+' selected':''].filter(Boolean).join(' · ');
+    state.primary.hidden=priority<1;
+    state.clear.disabled=!values.size;
+    for (const checkbox of state.list.querySelectorAll('input')) checkbox.checked=values.has(checkbox.value);
+  }
+  filter_toggle.classList.toggle('has_filters',active_count>0);
+  filter_toggle.title=active_count?'Sort and filter mods ('+active_count+' active)':'Sort and filter mods';
+}
+function filtersChanged() {
+  updateCategories();
+  list.scrollTop=0;
+  render();
+}
+function buildCategories() {
+  for (const [key,label] of Object.entries(labels)) {
+    const category=element('details','',find('#filter_categories'));
+    category.className='filter_category';
+    category.id='category_'+key;
+    const summary=element('summary',label,category);
+    const status=element('span','',summary);
+    status.className='category_status';
+    const content=element('div','',category);
+    content.className='filter_content';
+    const sort=element('div','',content);
+    sort.className='sort_buttons';
+    sort.setAttribute('role','group');
+    sort.setAttribute('aria-label','Sort by '+label);
+    const numeric=key==='version'||key==='compatibility';
+    for (const [direction,caption] of [['','Off'],['asc',numeric?'Low → High':'A–Z'],['desc',numeric?'High → Low':'Z–A']]) {
+      const control=element('button',caption,sort);
+      control.id='sort_'+key+'_'+(direction||'off');
+      control.dataset.direction=direction;
+      control.setAttribute('aria-pressed',String(!direction));
+      control.onclick=()=>{
+        const priority=sorts.findIndex(entry=>entry.field===key);
+        if (!direction && priority>=0) sorts.splice(priority,1);
+        else if (direction && priority>=0) sorts[priority].direction=direction;
+        else if (direction) sorts.push({field:key,direction});
+        filtersChanged();
+      };
     }
-    select.value=[...select.options].some(option=>option.value===previous)?previous:'';
+    const tools=element('div','',content);
+    tools.className='filter_tools';
+    const primary=element('button','Make primary sort',tools);
+    primary.hidden=true;
+    primary.onclick=()=>{
+      const priority=sorts.findIndex(entry=>entry.field===key);
+      if (priority>0) sorts.unshift(sorts.splice(priority,1)[0]);
+      filtersChanged();
+    };
+    const clear=element('button','Clear selection',tools);
+    clear.onclick=()=>{filter_values[key].clear();filtersChanged();};
+    const input=element('input','',content);
+    input.type='search';
+    input.setAttribute('aria-label','Filter '+label+' options');
+    input.placeholder='Find '+label.toLowerCase()+'…';
+    const options=element('div','',content);
+    options.id='filter_'+key;
+    options.className='filter_list';
+    input.oninput=()=>{
+      const term=input.value.trim().toLowerCase();
+      for (const row of options.children) row.hidden=!row.textContent.toLowerCase().includes(term);
+    };
+    category_views[key]={sort,status,primary,clear,input,list:options};
   }
 }
-find('#filter_toggle').onclick=()=>{
-  filters_open=!filters_open;
-  find('#filter_toggle').setAttribute('aria-expanded',filters_open);
-  find('#filters').hidden=!filters_open;
-};
-for (const key of ['sort',...Object.keys(catalog_fields).map(key=>'filter_'+key)]) {
-  find('#'+key).onchange=()=>{list.scrollTop=0;render();};
+function populateFilters() {
+  for (const key of Object.keys(labels)) {
+    const state=category_views[key], values=choices(data.catalog,key);
+    const previous=new Set([...filter_values[key]].map(value=>value.toLowerCase()));
+    filter_values[key]=new Set(values.filter(value=>previous.has(value.toLowerCase())));
+    state.list.replaceChildren();
+    state.input.hidden=values.length<9;
+    state.input.value='';
+    for (const value of values) {
+      const row=element('label','',state.list);
+      const checkbox=element('input','',row);
+      checkbox.type='checkbox';
+      checkbox.value=value;
+      checkbox.checked=filter_values[key].has(value);
+      row.append(value);
+      checkbox.onchange=()=>{
+        if (checkbox.checked) filter_values[key].add(value);
+        else filter_values[key].delete(value);
+        filtersChanged();
+      };
+    }
+    if (!values.length) element('small','No options available',state.list);
+  }
+  updateCategories();
 }
 find('#reset_filters').onclick=()=>{
-  for (const key of Object.keys(catalog_fields)) find('#filter_'+key).value='';
-  find('#sort').value='name';
-  list.scrollTop=0;render();
+  for (const key of Object.keys(labels)) {
+    filter_values[key].clear();
+    category_views[key].input.value='';
+    for(const row of category_views[key].list.children) row.hidden=false;
+  }
+  sorts.length=0;
+  filtersChanged();
 };
+buildCategories();
+updateCategories();
 
 const reader=find('#readme_dialog'), readme_body=find('#readme_body');
 let reader_generation=0;
@@ -376,8 +481,11 @@ find('#packages').onclick=packages;
 find('#share').onclick=()=>sharing(true);
 search.oninput=()=>{active='catalog';list.scrollTop=0;render();};
 document.onkeydown=event=>{
-  if (event.key==='Escape') toggleMenu(false);
-  if (event.key==='/' && !reader.open && document.activeElement!==search) {event.preventDefault();search.focus();}
+  if (event.key==='Escape') {
+    if (filters_open) {toggleFilters(false);filter_toggle.focus();}
+    else if (!menu.hidden) {toggleMenu(false);find('#help').focus();}
+  }
+  if (event.key==='/' && !reader.open && !filters_open && document.activeElement!==search) {event.preventDefault();search.focus();}
 };
 render();
 find('#choose').onclick=safely(async()=>{
@@ -459,7 +567,7 @@ async function checkMirror(manual) {
       }
       if (result.status==='error') throw Error(result.error);
       if (result.status==='current' || result.status==='deferred') {
-        if (manual && result.status==='current') await report('Louxav IMM 0.0.5 is up to date.');
+        if (manual && result.status==='current') await report('Louxav IMM 0.0.6 is up to date.');
         return;
       }
       await new Promise(resolve=>setTimeout(resolve,650));

@@ -73,12 +73,33 @@ summary{cursor:pointer;color:#ddd;padding:10px 0}
 @media(max-width:690px){#titlebar{padding-left:4px;gap:1px}nav button{padding:0 6px}nav svg,label svg{display:none}#controls button{width:26px}#menu{right:12px}#refresh,#help{width:27px}#drag{flex-basis:15px}dl{grid-template-columns:1fr}.item{gap:7px;padding:7px}.item img{width:34px;height:34px}}
 
 img.placeholder{object-fit:cover}
-#filter_toggle{margin-left:auto;font-size:13px;padding:7px 9px;background:#292929;color:white}
-#filter_toggle[aria-expanded=true]{background:#414141}
-#filters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;padding:14px 18px;border-bottom:1px solid var(--line);background:#191919}
-#filters label{width:auto;height:auto;min-width:0;padding:0;border:0;border-radius:0;display:flex;flex-direction:column;align-items:start;background:none;gap:5px;font-size:12px}
-#filters select{width:100%;min-width:0;max-width:100%;height:33px;border:1px solid #3c3c3c;border-radius:6px;padding:0 7px;color:#eee;background:#232323;font:inherit}
-#filters button{align-self:end;justify-self:end;height:33px}
+#filter_toggle{width:34px;height:34px;padding:0;position:relative;flex:none}
+#filter_toggle[aria-expanded=true],#filter_toggle.has_filters{background:#333;color:white}
+#filter_toggle.has_filters::after{content:'';position:absolute;right:4px;top:4px;width:5px;height:5px;border-radius:50%;background:#ddd}
+#filters{position:fixed;z-index:6;top:49px;width:min(305px,calc(100vw - 16px));max-height:calc(100vh - 62px);overflow:auto;background:#222;border:1px solid #414141;box-shadow:0 12px 36px #0009;border-radius:12px;padding:7px;scrollbar-width:thin;scrollbar-color:#555 transparent;overscroll-behavior:contain}
+.filter_head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:2px 7px 5px}
+.filter_head strong{font-size:12px;color:#aaa;font-weight:500}
+#reset_filters{font-size:12px;padding:6px 8px}
+.filter_category{border-top:1px solid #383838}
+.filter_category>summary{display:flex;align-items:center;gap:8px;padding:11px 10px;font-size:13px;font-weight:500;border-radius:6px;list-style:none}
+.filter_category>summary::-webkit-details-marker{display:none}
+.filter_category>summary:hover{background:#ffffff0d}
+.filter_category>summary::after{content:'';width:6px;height:6px;border-right:1.5px solid #aaa;border-bottom:1.5px solid #aaa;transform:rotate(-45deg);margin-left:auto}
+.filter_category[open]>summary::after{transform:rotate(45deg);margin-top:-3px}
+.category_status{color:#aaa;font-size:11px;font-weight:400}
+.filter_content{padding:0 10px 11px}
+.sort_buttons{display:flex;gap:3px;background:#191919;border-radius:7px;padding:3px;margin-bottom:7px}
+.sort_buttons button{flex:1;font-size:11px;padding:7px 3px;white-space:nowrap}
+.sort_buttons button[aria-pressed=true]{background:#3b3b3b;color:#fff}
+.filter_list{max-height:154px;overflow:auto;scrollbar-width:thin;scrollbar-color:#555 transparent;overscroll-behavior:contain}
+#filters label{width:100%;height:auto;min-width:0;margin:0;padding:6px 5px;border:0;border-radius:5px;display:flex;gap:9px;background:none;color:#ddd;font-size:12px;cursor:pointer;overflow-wrap:anywhere}
+#filters label:hover{background:#ffffff0b}
+#filters input[type=checkbox]{width:14px;height:14px;flex:none;margin:0;accent-color:#ddd}
+#filters input[type=search]{border:1px solid #414141;background:#191919;border-radius:6px;height:29px;padding:0 9px;margin:0 0 5px;font-size:12px}
+.filter_tools{display:flex;align-items:center;justify-content:space-between;margin-bottom:4px;min-height:23px}
+.filter_tools small{font-size:11px}
+.filter_tools button{padding:4px 5px;font-size:11px}
+@media(max-width:690px){#filter_toggle{width:27px}}
 dialog{width:min(800px,calc(100vw - 40px));max-height:min(84vh,850px);padding:0;background:#181818;color:#eee;border:1px solid #414141;border-radius:14px;box-shadow:0 20px 80px #0008;overflow:hidden}
 dialog::backdrop{background:#000a}
 dialog[open]{display:flex;flex-direction:column}
@@ -97,4 +118,4 @@ dialog[open]{display:flex;flex-direction:column}
 #readme_body table{border-collapse:collapse;width:100%;margin:12px 0}
 #readme_body td,#readme_body th{border:1px solid #3a3a3a;padding:7px;text-align:left}
 #readme_body blockquote{border-left:3px solid #555;margin:12px 0;padding:5px 12px;color:#bbb}
-@media(max-height:580px){#filters{gap:5px;padding:8px 12px}#filters select{height:27px}}
+

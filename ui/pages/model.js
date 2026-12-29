@@ -79,12 +79,19 @@ function choices(items,field) {
   return [...values.values()].sort(compare);
 }
 
-function filterCatalog(items,filters,sort='name') {
-  const matching=items.filter(item=>Object.entries(filters).every(([key,value])=>
-    !value || [catalog_fields[key](item)].flat().some(entry=>entry.toLowerCase()===value.toLowerCase())));
-  const [field,direction]=sort.split(':');
-  const key=item=>field==='name'?item.name:[catalog_fields[field](item)].flat().sort(compare).join(', ');
-  return matching.sort((a,b)=>(direction==='desc'?-1:1)*compare(key(a),key(b))||compare(a.name,b.name));
+function filterCatalog(items,filters,sorts=[]) {
+  const matching=items.filter(item=>Object.entries(filters).every(([key,values])=>{
+    const wanted=[values].flat().filter(Boolean).map(value=>value.toLowerCase());
+    return !wanted.length || [catalog_fields[key](item)].flat().some(entry=>wanted.includes(entry.toLowerCase()));
+  }));
+  const key=(item,field)=>[catalog_fields[field](item)].flat().sort(compare).join(', ');
+  return matching.sort((a,b)=>{
+    for (const {field,direction} of sorts) {
+      const result=compare(key(a,field),key(b,field));
+      if (result) return direction==='desc'?-result:result;
+    }
+    return compare(a.name,b.name);
+  });
 }
 
 if (typeof module !== 'undefined') module.exports = {parseLibrary, sharedFiles, compatibilityLabel, choices, filterCatalog};

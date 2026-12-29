@@ -47,6 +47,11 @@ check(choices(mods,'author').length===2,'Case-insensitive author options');
 check(choices(mods,'compatibility').length===3,'Week grouping');
 check(filterCatalog(mods,{author:'alice',compatibility:'w264',format:'EXMOD'})[0].name==='B','Combined filters');
 check(filterCatalog(mods,{version:'1.2'}).length===1,'Version filter');
-check(filterCatalog(mods,{},'version:desc').map(x=>x.name).join(',')==='C,B,Z,A','Natural version sort');
+check(filterCatalog(mods,{},[{field:'version',direction:'desc'}]).map(x=>x.name).join(',')==='C,B,Z,A','Natural version sort');
 check(!html.includes('id="notice"'),'Old notification label exists');
 check(html.includes('id="readme_dialog"'),'Readme modal absent');
+
+check(filterCatalog(mods,{author:['alice','Ben'],format:['EXMODZ','EXMOD']}).map(x=>x.name).join(',')==='A,B','Multi-choice filters');
+check(filterCatalog(mods,{},[{field:'author',direction:'asc'},{field:'version',direction:'desc'}]).map(x=>x.name).join(',')==='B,A,C,Z','Combined sort priorities');
+check(filterCatalog(mods,{},[{field:'compatibility',direction:'desc'},{field:'version',direction:'desc'}]).map(x=>x.name).join(',')==='B,Z,A,C','Compatibility and version ordering');
+check(!html.includes('id="sort"'),'General sort selector remains');

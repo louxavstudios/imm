@@ -53,11 +53,20 @@ async function testLayout() {
     await page.click('#manager');
     await page.waitForFunction(()=>window.reports.some(text=>text.startsWith('IMM is already running')));
     await page.click('[data-tab="catalog"]');
+    const panel_before=await page.locator('#items').boundingBox();
     await page.click('#filter_toggle');
-    await page.selectOption('#filter_author','Example');
-    await page.selectOption('#filter_version','2.0');
-    await page.selectOption('#filter_compatibility','w264');
-    await page.selectOption('#filter_format','PAK');
+    assert(await page.isVisible('#filters'));
+    assert.equal(await page.locator('#filters details[open]').count(),0);
+    assert.deepEqual(await page.locator('#items').boundingBox(),panel_before);
+    assert(await page.locator('#filters').evaluate(menu=>menu.getBoundingClientRect().right<=innerWidth));
+    for (const [category,value] of [['author','Example'],['version','2.0'],['compatibility','w264'],['format','PAK']]) {
+      await page.locator('#category_'+category+' summary').click();
+      await page.locator('#filter_'+category+' input[value="'+value+'"]').check();
+      await page.locator('#category_'+category+' summary').click();
+    }
+    assert(await page.isVisible('#filters'));
+    await page.keyboard.press('Escape');
+    assert(!(await page.isVisible('#filters')));
     assert.equal(await page.locator('.item').count(),1);
     await page.waitForFunction(()=>document.querySelector('.item img')?.complete);
     assert.equal(await page.locator('.item img').evaluate(el=>getComputedStyle(el).objectFit),'cover');
@@ -67,17 +76,32 @@ async function testLayout() {
     assert.equal(await page.locator('#readme_body img').count(),0);
     await page.keyboard.press('Escape');
     assert(!(await page.isVisible('#readme_dialog')));
-    await page.click('#reset_filters');
-    await page.selectOption('#sort','version');
-    assert((await page.locator('.item').first().innerText()).includes('Other'));
     await page.click('#filter_toggle');
+    await page.click('#reset_filters');
+    await page.locator('#category_version summary').click();
+    await page.click('#sort_version_asc');
+    await page.locator('#category_author summary').click();
+    await page.click('#sort_author_desc');
+    assert((await page.locator('#category_version summary').innerText()).includes('Sort 1'));
+    assert((await page.locator('#category_author summary').innerText()).includes('Sort 2'));
+    assert((await page.locator('.item').first().innerText()).includes('Other'));
+    await page.locator('#category_author').getByText('Make primary sort').click();
+    assert((await page.locator('.item').first().innerText()).includes('Better mining'));
+    await page.click('#reset_filters');
+    await page.locator('#filter_author input[value="Example"]').check();
+    await page.locator('#filter_author input[value="Another"]').check();
+    assert.equal(await page.locator('.item').count(),2);
+    await page.click('#reset_filters');
+    await page.click('[data-tab="local"]');
+    assert(!(await page.isVisible('#filter_toggle')));
+    assert(!(await page.isVisible('#filters')));
     await page.fill('#search','mining');
     assert.equal(await page.locator('nav [aria-pressed=true]').innerText(),'Browse Mods');
     await page.click('#help');
     assert(await page.isVisible('#choose'));
     await page.keyboard.press('Escape');
     assert(!(await page.isVisible('#choose')));
-    assert(await page.evaluate(()=>document.querySelectorAll('#titlebar svg path').length===9 &&
+    assert(await page.evaluate(()=>document.querySelectorAll('#titlebar svg path').length===10 &&
       [...document.querySelectorAll('nav button')].every(el=>getComputedStyle(el).borderTopWidth==='0px')));
     await page.evaluate(()=>window.reports.length=0);
     for (const control of ['version','updates','mirror']) {
@@ -85,10 +109,10 @@ async function testLayout() {
       await page.click('#'+control);
     }
     assert.deepEqual(await page.evaluate(()=>window.reports),[
-      'Original IMM\nInstalled version 2.5.2','Original IMM 2.5.2 is up to date.','Louxav IMM 0.0.5 is up to date.'
+      'Original IMM\nInstalled version 2.5.2','Original IMM 2.5.2 is up to date.','Louxav IMM 0.0.6 is up to date.'
     ]);
     assert.deepEqual(errors,[]);
-    console.log('Two-panel UI, fallback artwork, sharing, filters, readme and native reports passed at 1200, 850 and 640 px.');
+    console.log('Two-panel UI, fallback artwork, sharing, collapsible multi-sort filters, readme and native reports passed at 1200, 850 and 640 px.');
   } finally {await browser.close();}
 }
 testLayout().catch(error=>{console.error(error);process.exitCode=1;});

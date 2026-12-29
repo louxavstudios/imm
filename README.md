@@ -1,10 +1,10 @@
-# IMM 0.0.5 · Louxav Studio
+# IMM 0.0.6 · Louxav Studio
 
 A Windows desktop front end for [Jimk72’s Icarus Mod Manager](https://github.com/Jimk72/Icarus_Software), built with [Ecxo Interactive EDK](https://github.com/ecxogames/edk). The EDK C++ window hosts the Louxav UI in WebView2 and calls embedded Python through invokeBridge. No Node server, browser tab or separate Python installation is required at runtime.
 
 ## Install
 
-Download **IMM-Setup-0.0.5.exe** from [Releases](https://github.com/louxavstudios/imm/releases). Requires 64-bit Windows, Microsoft Edge WebView2 Runtime and a trusted original IMM installation. Launch IMM from Start. Use **Locate IMM** if your installation is not detected. Your folder selection is saved under %LOCALAPPDATA%\Louxav\IMM.
+Download **IMM-Setup-0.0.6.exe** from [Releases](https://github.com/louxavstudios/imm/releases). Requires 64-bit Windows, Microsoft Edge WebView2 Runtime and a trusted original IMM installation. Launch IMM from Start. Use **Locate IMM** if your installation is not detected. Your folder selection is saved under %LOCALAPPDATA%\Louxav\IMM.
 
 
 ## Desktop controls and updates
@@ -19,7 +19,7 @@ Manual version and update checks show results in Windows dialogs. Automatic chec
 
 Search switches to Browse Mods immediately. Each list has a details panel with artwork, available formats, description, versions, compatibility, dates and file information where supplied. Local images and GitHub-hosted mod artwork take precedence over the bundled [placeholder](https://static.vecteezy.com/system/resources/thumbnails/004/141/669/small/no-photo-or-blank-image-icon-loading-images-or-missing-image-mark-image-not-available-or-image-coming-soon-sign-simple-nature-silhouette-in-frame-isolated-illustration-vector.jpg). Use the question mark beside Launch Icarus for update checks, installation location, original IMM and game file controls.
 
-Browse Mods has combinable author, version, compatibility and format filters, with numeric-aware sorting. Week labels with and without a W prefix are grouped. Readme opens a scrollable in-app viewer for extracted local readmes or raw GitHub documents. The viewer displays text and common Markdown formatting, with embedded HTML rendered as text. Links can still open their destination externally. Status messages and errors use Windows dialogs.
+Browse Mods has a titlebar filter menu with collapsible author, version, compatibility and format sections. Select multiple values in a section (any selected value matches), and combine sections (all selected sections must match). Enable sorting in multiple sections to sort by priority in the order chosen. Make primary sort moves a section to the top priority. Reset all clears filters and sorting. Version and week ordering use numeric-aware comparison. Week labels with and without a W prefix are grouped. Readme opens a scrollable in-app viewer for extracted local readmes or raw GitHub documents. The viewer displays text and common Markdown formatting, with embedded HTML rendered as text. Links can still open their destination externally. Status messages and errors use Windows dialogs.
 
 ### Share a configuration
 
@@ -45,4 +45,4 @@ node tests/ui.js
 python build.py
 ```
 
-The app and installer icon use the [Icarus emblem](https://icarus.wiki.gg/images/Icarus_Emblem.png?3e0996). For an offline copy, place the source PNG at emblem.png before building. The build downloads the pinned EDK commit, SDK headers and runtime dependencies, then runs the EDK installer builder. Reserve sdk/ for the generated checkout. The installer is written to sdk/dist/IMM-Setup-0.0.5.exe.
+The app and installer icon use the [Icarus emblem](https://icarus.wiki.gg/images/Icarus_Emblem.png?3e0996). For an offline copy, place the source PNG at emblem.png before building. The build downloads the pinned EDK commit, SDK headers and runtime dependencies, then runs the EDK installer builder. Reserve sdk/ for the generated checkout. The installer is written to sdk/dist/IMM-Setup-0.0.6.exe.
