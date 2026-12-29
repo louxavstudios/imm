@@ -1,0 +1,13 @@
+node_modules/
+*.log
+*.pak
+*.disabled
+*.EXMOD
+*.EXMODZ
+*.exe
+*.ini
+mods.json
+ExtractedMods.json
+LastMergedMods.txt
+Extracted_Mods/
+Database_Cache/
