@@ -1,5 +1,5 @@
 'use strict';
-const {parseLibrary, sharedFiles} = require('./model');
+const {parseLibrary, sharedFiles} = require('../ui/pages/model');
 function check(value,description) {
   if (!value) throw Error(description);
 }
@@ -20,25 +20,4 @@ try {parseLibrary({mods:[{fileName:'../invalid'}]},db,'',()=>null);} catch {reje
 check(rejected,'Invalid path accepted');
 console.log('Model checks passed.');
 
-const fs = require('node:fs');
-const {join} = require('node:path');
-const {toggle} = require('./packages');
-const folder = fs.mkdtempSync(join(require('node:os').tmpdir(),'imm-test-'));
-try {
-  fs.writeFileSync(join(folder,'Example.pak'),'original');
-  toggle(folder,'Example.pak');
-  check(fs.readFileSync(join(folder,'Example.pak.disabled'),'utf8')==='original','Disable');
-  toggle(folder,'Example.pak.disabled');
-  fs.writeFileSync(join(folder,'Example.pak.disabled'),'other');
-  fs.writeFileSync(join(folder,'Readme.txt'),'notes');
-  for (const name of ['Example.pak','Readme.txt','../Example.pak']) {
-    let refused=false;
-    try {toggle(folder,name);} catch {refused=true;}
-    check(refused,'Unexpected rename '+name);
-  }
-  check(fs.readFileSync(join(folder,'Example.pak.disabled'),'utf8')==='other','Destination overwritten');
-  check(fs.readFileSync(join(folder,'Example.pak'),'utf8')==='original','Source modified');
-  console.log('Package checks passed.');
-} finally {
-  fs.rmSync(folder,{recursive:true,force:true});
-}
+new Function(require('node:fs').readFileSync('ui/pages/app.js','utf8'));

@@ -1,13 +1,11 @@
-node_modules/
-*.log
+sdk/
+__pycache__/
+*.pyc
+*.exe
 *.pak
-*.disabled
 *.EXMOD
 *.EXMODZ
-*.exe
 *.ini
 mods.json
 ExtractedMods.json
 LastMergedMods.txt
-Extracted_Mods/
-Database_Cache/

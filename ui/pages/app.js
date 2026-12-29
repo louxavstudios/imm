@@ -1,8 +1,5 @@
 'use strict';
 const find = selector => document.querySelector(selector);
-const token = location.hash.slice(1) || sessionStorage.getItem('imm');
-sessionStorage.setItem('imm',token);
-history.replaceState(null,'','/');
 const tabs = {local:'Library',catalog:'Browse mods',packages:'Game files',plan:'Merge plan',merged:'Last merge'};
 const search = find('#search'), list = find('#items'), panel = find('aside');
 const plan = new Set();
@@ -17,11 +14,12 @@ function notice(message='') {
   find('#notice').textContent = [message,warnings].filter(Boolean).join(' · ');
 }
 async function request(route,body={}) {
-  const response = await fetch('/'+route,{method:'POST',headers:{'X-IMM':token,'Content-Type':'application/json'},body:JSON.stringify(body)});
-  if (response.status===403) throw Error('Reopen IMM using Start.cmd.');
-  const result = await response.json();
-  if (!response.ok) throw Error(result.error);
-  return result;
+  const reply = await window.invokeBridge({action:route,...body});
+  const response = typeof reply==='string' ? JSON.parse(reply) : reply;
+  if (!response || response.error) throw Error(response?.error || 'EDK backend unavailable.');
+  if (route!=='library') return response.result;
+  const {extracted,database,history,details,packages,warnings} = response.result;
+  return {...parseLibrary(extracted,database,history,key=>details[key]),packages,warnings};
 }
 function safely(action) {
   return async () => {
@@ -180,6 +178,16 @@ search.oninput=()=>{list.scrollTop=0;render();};
 document.onkeydown=event=>{
   if(event.key==='/' && document.activeElement!==search) {event.preventDefault();search.focus();}
 };
+find('#choose').onclick=safely(async()=>{
+  if (await request('choose')) {
+    plan.clear();
+    data=null;
+    list.replaceChildren();
+    panel.replaceChildren();
+    await refresh();
+    find('#version').textContent='IMM '+(await request('version')).installed;
+  }
+});
 find('#refresh').onclick=safely(refresh);
 find('#manager').onclick=safely(openManager);
 find('#game').onclick=safely(()=>request('game'));

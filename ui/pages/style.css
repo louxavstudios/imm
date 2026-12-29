@@ -43,3 +43,5 @@ footer{border-top:1px solid var(--line);margin-top:24px;padding:14px 0;flex-wrap
 footer span{margin-right:auto}
 #items>p{padding:20px}
 @media(max-width:760px){section{grid-template-columns:1fr}.studio,kbd{display:none}header{padding:0 4%}label{width:50%}h1{font-size:24px}nav{gap:18px}#items{max-height:36vh}aside{max-height:none}.item{padding:11px}.item i{display:none}.row button{font-size:12px;white-space:nowrap}}
+
+body{user-select:none}aside p,#notice{user-select:text}button{font-family:inherit}

@@ -1,0 +1,68 @@
+"""Build the desktop installer with a clean, pinned EDK checkout."""
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import zipfile
+
+ROOT = Path(__file__).resolve().parent
+SDK = ROOT / 'sdk'
+REV = 'c0b09d61cab179feecb1cb166ed3cccb740d5ad0'
+NAME = 'IMM-Setup-0.0.1'
+if not SDK.exists():
+    subprocess.run(['git', 'clone', '--no-checkout', 'https://github.com/ecxogames/edk.git', str(SDK)], check=True)
+    subprocess.run(['git', 'checkout', '--detach', REV], cwd=SDK, check=True)
+os.chdir(SDK)
+if subprocess.check_output(['git', 'rev-parse', 'HEAD'], text=True).strip() != REV:
+    raise RuntimeError('Use the pinned EDK checkout in sdk/')
+for folder in ('ui', 'server', 'private', 'public'):
+    dest = SDK / folder
+    if dest.exists():
+        if dest.resolve().parent != SDK.resolve():
+            raise RuntimeError('Unexpected SDK directory')
+        # Keep the upstream samples outside the set of packaged modules.
+        backup = SDK / '.edk' / 'samples' / folder
+        backup.parent.mkdir(parents=True, exist_ok=True)
+        if not backup.exists():
+            dest.rename(backup)
+    if (ROOT / folder).exists():
+        shutil.copytree(ROOT / folder, dest, dirs_exist_ok=True, ignore=shutil.ignore_patterns('__pycache__'))
+shutil.copyfile(ROOT / 'properties.config', SDK / 'properties.config')
+
+# Start Menu shortcuts may start with a different working directory.
+main = SDK / 'engine/main.cpp'
+source = main.read_text(encoding='utf8')
+if 'IMM_DESKTOP_STARTUP' not in source:
+    source = source.replace('int main() {', r'''int main() {
+    // IMM_DESKTOP_STARTUP
+    wchar_t imagePath[32768] = {};
+    if (GetModuleFileNameW(nullptr, imagePath, 32768)) {
+        std::wstring image(imagePath);
+        SetCurrentDirectoryW(image.substr(0, image.find_last_of(L"\\/")).c_str());
+    }
+    if (const wchar_t* local = _wgetenv(L"LOCALAPPDATA")) {
+        std::wstring profile = std::wstring(local) + L"\\Louxav\\IMM\\WebView2";
+        SetEnvironmentVariableW(L"WEBVIEW2_USER_DATA_FOLDER", profile.c_str());
+    }
+''', 1)
+    main.write_text(source, encoding='utf8')
+
+sys.path.insert(0, str(SDK))
+from engine.tooling import build, setup
+if not Path('engine/webview2/WebView2.h').exists():
+    setup.download_webview2_headers()
+if not build.find_inno_setup():
+    raise RuntimeError('Install Inno Setup 6 first.')
+build.choose_installer_name = lambda title: NAME
+build.build_installer()
+dist = SDK / 'dist'
+assert (dist / (NAME + '.exe')).read_bytes()[:2] == b'MZ'
+with zipfile.ZipFile(dist / 'Standalone/app.pak') as pak:
+    for name in ('server/__init__.py', 'server/api.py', 'ui/pages/index.html',
+                 'ui/pages/model.js', 'ui/pages/app.js', 'ui/pages/style.css'):
+        assert pak.read(name), name
+    assert b'invokeBridge' in pak.read('ui/pages/app.js')
+subprocess.run([str(dist / 'Standalone/python.exe'), '-c',
+                "import sys; sys.path.insert(0,'app.pak'); from server import api; "
+                "assert 'error' in api.handle_message('{}')"], cwd=dist / 'Standalone', check=True)
