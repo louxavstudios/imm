@@ -2,7 +2,7 @@ name: Windows installer
 on:
   push:
     branches: [main]
-    paths: [release/0.0.1.txt, .github/workflows/installer.yml]
+    paths: [release/0.0.2.txt, .github/workflows/installer.yml]
   workflow_dispatch:
 permissions:
   contents: read
@@ -33,7 +33,7 @@ jobs:
           python build.py
           if ($LASTEXITCODE) { exit 1 }
           $destination = Join-Path $env:RUNNER_TEMP "IMM Installed"
-          $setup = Start-Process -FilePath .\sdk\dist\IMM-Setup-0.0.1.exe -ArgumentList "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /DIR=`"$destination`"" -Wait -PassThru -WindowStyle Hidden
+          $setup = Start-Process -FilePath .\sdk\dist\IMM-Setup-0.0.2.exe -ArgumentList "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /DIR=`"$destination`"" -Wait -PassThru -WindowStyle Hidden
           if ($setup.ExitCode -ne 0) { throw "Setup failed $($setup.ExitCode)" }
           foreach ($file in "IMM.exe","app.pak","properties.config","python311.dll") {
             if (!(Test-Path (Join-Path $destination $file))) { throw "Missing installed file $file" }
@@ -42,7 +42,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: IMM-Setup
-          path: sdk/dist/IMM-Setup-0.0.1.exe
+          path: sdk/dist/IMM-Setup-0.0.2.exe
           if-no-files-found: error
   release:
     needs: build
@@ -57,6 +57,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          test -s IMM-Setup-0.0.1.exe
-          sha256sum IMM-Setup-0.0.1.exe > SHA256SUMS.txt
-          gh release create 0.0.1 IMM-Setup-0.0.1.exe SHA256SUMS.txt --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title 0.0.1 --notes "Louxav Studio IMM for Windows x64. Install with IMM-Setup-0.0.1.exe. Requires WebView2 and an existing Jimk72 IMM installation. Includes the EDK desktop interface, catalog, merge planner and package controls. Use original IMM for imports, merges, database refreshes and updates. Unsigned installer."
+          test -s IMM-Setup-0.0.2.exe
+          sha256sum IMM-Setup-0.0.2.exe > SHA256SUMS.txt
+          gh release create 0.0.2 IMM-Setup-0.0.2.exe SHA256SUMS.txt --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title 0.0.2 --notes "Louxav Studio IMM for Windows x64. Install with IMM-Setup-0.0.2.exe. Requires WebView2 and an existing Jimk72 IMM installation. Custom EDK titlebar, Windows confirmations, Icarus app icon and automatic Louxav release checks. Sign into GitHub CLI to enable private updates. Use original IMM for imports, merges, database refreshes and updates. Unsigned installer."

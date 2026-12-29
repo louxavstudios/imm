@@ -21,3 +21,12 @@ check(rejected,'Invalid path accepted');
 console.log('Model checks passed.');
 
 new Function(require('node:fs').readFileSync('ui/pages/app.js','utf8'));
+
+const fs = require('node:fs');
+const source = fs.readFileSync('ui/pages/app.js','utf8');
+check(!/\b(?:confirm|alert|prompt)\s*\(/.test(source), 'Browser modal found');
+const html = fs.readFileSync('ui/pages/index.html','utf8');
+const bar = html.split('<main>')[0];
+for (const control of ['<nav','id="search"','id="refresh"','id="close"','id="maximize"','id="minimize"'])
+  check(bar.includes(control), 'Missing titlebar control '+control);
+check(!html.includes('<header>'), 'Legacy header present');

@@ -1,5 +1,7 @@
 """EDK entry point. No network listener or browser-facing file API."""
+import ctypes
 import json
+from server import updater
 import os
 from pathlib import Path
 import subprocess
@@ -117,8 +119,17 @@ def powershell(root, script):
                                    cwd=root, creationflags=subprocess.CREATE_NO_WINDOW, timeout=12, text=True).strip()
 
 
+def ask(text):
+    user = ctypes.windll.user32
+    user.GetActiveWindow.restype = ctypes.c_void_p
+    owner = ctypes.c_void_p(user.GetActiveWindow())
+    return user.MessageBoxW(owner, text, 'IMM • Louxav Studio', 0x124) == 6
+
+
 def dispatch(request):
     action = request['action']
+    if action == 'mirror':
+        return updater.update(request['operation'], ask)
     if action == 'choose':
         return choose()
     root = locate()
@@ -133,7 +144,11 @@ def dispatch(request):
             result['latest'] = next(item['version'] for item in info['tools'] if item['name'] == 'Icarus Mod Manager Beta')
         return result
     if action == 'toggle':
-        return toggle(game_folder(root), request['name'])
+        name = request['name']
+        verb = 'Enable' if name.lower().endswith('.disabled') else 'Disable'
+        if not ask(verb + ' ' + name + '?\n\nClose Icarus and the original IMM before renaming this package.'):
+            return {'message': 'No changes made.'}
+        return toggle(game_folder(root), name)
     if action == 'folder':
         os.startfile(str(mod_folder(root, request['key']) if request.get('key') else game_folder(root)))
     elif action == 'game':

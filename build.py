@@ -9,7 +9,8 @@ import zipfile
 ROOT = Path(__file__).resolve().parent
 SDK = ROOT / 'sdk'
 REV = 'c0b09d61cab179feecb1cb166ed3cccb740d5ad0'
-NAME = 'IMM-Setup-0.0.1'
+NAME = 'IMM-Setup-0.0.2'
+subprocess.run(['pwsh', '-NoProfile', '-File', str(ROOT / 'icon.ps1')], check=True)
 if not SDK.exists():
     subprocess.run(['git', 'clone', '--no-checkout', 'https://github.com/ecxogames/edk.git', str(SDK)], check=True)
     subprocess.run(['git', 'checkout', '--detach', REV], cwd=SDK, check=True)
@@ -28,6 +29,7 @@ for folder in ('ui', 'server', 'private', 'public'):
             dest.rename(backup)
     if (ROOT / folder).exists():
         shutil.copytree(ROOT / folder, dest, dirs_exist_ok=True, ignore=shutil.ignore_patterns('__pycache__'))
+shutil.copyfile(ROOT / 'imm.ico', SDK / 'imm.ico')
 shutil.copyfile(ROOT / 'properties.config', SDK / 'properties.config')
 
 # Start Menu shortcuts may start with a different working directory.
@@ -68,7 +70,7 @@ build.build_installer()
 dist = SDK / 'dist'
 assert (dist / (NAME + '.exe')).read_bytes()[:2] == b'MZ'
 with zipfile.ZipFile(dist / 'Standalone/app.pak') as pak:
-    for name in ('server/__init__.py', 'server/api.py', 'ui/pages/index.html',
+    for name in ('server/__init__.py', 'server/api.py', 'server/updater.py', 'ui/pages/index.html',
                  'ui/pages/model.js', 'ui/pages/app.js', 'ui/pages/style.css'):
         assert pak.read(name), name
     assert b'invokeBridge' in pak.read('ui/pages/app.js')
