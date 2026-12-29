@@ -1,7 +1,7 @@
 """EDK entry point. No network listener or browser-facing file API."""
 import ctypes
 import json
-from server import updater, sharing
+from server import updater, sharing, readme
 import base64
 import os
 from pathlib import Path
@@ -84,6 +84,7 @@ def snapshot(root):
         if detail:
             details[key] = {field: detail.get(field) for field in ('author', 'version', 'description', 'imageURL', 'readmeURL', 'week')}
             folder = mod_folder(root, key)
+            details[key]['localReadme'] = bool(readme.local_file(folder))
             for suffix in ('.png', '.jpg', '.jpeg', '.webp'):
                 icon = folder / (key + suffix)
                 if icon.is_file() and not icon.is_symlink() and icon.stat().st_size <= 512000:
@@ -145,9 +146,14 @@ def dispatch(request):
         return {}
     if action == 'mirror':
         return updater.update(request['operation'], ask)
+    if action == 'readme_status':
+        return readme.status(request['id'])
     if action == 'choose':
         return choose()
     root = locate()
+    if action == 'readme':
+        folder = mod_folder(root, request['key']) if request.get('key') else None
+        return readme.start(folder, request.get('url', ''))
     if action == 'config':
         return sharing.transfer(root, request)
     if action == 'library':

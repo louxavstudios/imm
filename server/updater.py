@@ -9,7 +9,7 @@ import subprocess
 import tempfile
 import threading
 
-VERSION = '0.0.4'
+VERSION = '0.0.5'
 REPO = 'louxavstudios/imm'
 _state = {'status': 'idle'}
 _lock = threading.Lock()

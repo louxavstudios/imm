@@ -2,7 +2,7 @@
 <html lang="en"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="referrer" content="no-referrer"><title>IMM • Louxav Studio</title>
-<link rel="stylesheet" href="style.css"><script defer src="icons.js"></script><script defer src="model.js"></script><script defer src="app.js"></script>
+<link rel="stylesheet" href="style.css"><script defer src="icons.js"></script><script defer src="model.js"></script><script defer src="readme.js"></script><script defer src="app.js"></script>
 </head><body>
 <div id="titlebar">
 <nav aria-label="Manager views"></nav>
@@ -18,7 +18,7 @@
 <button id="close" data-icon="close" title="Close" aria-label="Close"></button>
 </div></div>
 <div id="menu" hidden>
-<strong>Louxav IMM · 0.0.4</strong>
+<strong>Louxav IMM · 0.0.5</strong>
 <button id="mirror" data-icon="update">Check for app updates</button>
 <a id="releases" data-icon="external" href="https://github.com/louxavstudios/imm/releases/latest" target="_blank" rel="noopener noreferrer">View releases</a>
 <hr><strong>Original IMM</strong>
@@ -29,14 +29,26 @@
 <button id="packages" data-icon="files">Manage game files</button>
 </div>
 <main>
-<div id="notice" role="status"></div>
+
 <section>
 <div id="left">
 <div class="toolbar"><h1 id="title">Browse Mods</h1><span id="summary"></span>
-<button id="share" data-icon="share" hidden title="Import or export a mod configuration">Import / Export</button>
+<button id="filter_toggle" aria-expanded="false" title="Sort and filter mods">Sort / Filter</button><button id="share" data-icon="share" hidden title="Import or export a mod configuration">Import / Export</button>
+</div>
+<div id="filters" hidden>
+<label>Sort by<select id="sort"><option value="name">Name (A–Z)</option><option value="name:desc">Name (Z–A)</option><option value="author">Author (A–Z)</option><option value="author:desc">Author (Z–A)</option><option value="version:desc">Version (high to low)</option><option value="version">Version (low to high)</option><option value="compatibility:desc">Compatibility (high to low)</option><option value="compatibility">Compatibility (low to high)</option><option value="format">Format (A–Z)</option></select></label>
+<label>Author<select id="filter_author"></select></label>
+<label>Version<select id="filter_version"></select></label>
+<label>Compatibility<select id="filter_compatibility"></select></label>
+<label>Available format<select id="filter_format"></select></label>
+<button id="reset_filters">Reset</button>
 </div>
 <div id="items"></div>
 </div>
 <aside aria-label="Details"></aside>
 </section></main>
+<dialog id="readme_dialog" aria-labelledby="readme_title">
+<div class="reader_head"><div><h2 id="readme_title">Readme</h2><small id="readme_source"></small></div><button id="readme_close" data-icon="close" aria-label="Close readme" title="Close"></button></div>
+<article id="readme_body"></article>
+</dialog>
 </body></html>

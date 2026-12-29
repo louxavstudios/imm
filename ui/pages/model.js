@@ -9,7 +9,7 @@ function parseLibrary(extracted, database, history, read_detail) {
       throw Error('Invalid extracted mod filename.');
     const detail = read_detail(key);
     return {
-      key, image:detail?.art || detail?.imageURL, readme:detail?.readmeURL, week:detail?.week, name: entry.displayname || entry.name || key,
+      key, image:detail?.art || detail?.imageURL, readme:detail?.readmeURL, localReadme:detail?.localReadme, week:detail?.week, name: entry.displayname || entry.name || key,
       author: entry.author || detail?.author || '', version: entry.version || detail?.version || '',
       description: detail?.description || '', missing: !detail,
       files: [...new Set((detail?.Rows || []).map(row => row.CurrentFile).filter(Boolean))]
@@ -26,7 +26,7 @@ function parseLibrary(extracted, database, history, read_detail) {
     const formats = fields.files?.mapValue?.fields || {};
     const item = {name, author, version, description:read('description'), image:read('imageURL'),
       compatibility:read('compatibility'), local_version:match?.version, createTime, updateTime,
-      readme:read('readmeURL'), downloads:Object.fromEntries(['exmodz','pak','zip']
+      readme:read('readmeURL'), downloads:Object.fromEntries(['exmodz','exmod','pak','zip']
         .filter(type=>formats[type]?.stringValue).map(type=>[type,formats[type].stringValue]))};
     item.url=item.downloads.exmodz;
     if (match) {
@@ -56,4 +56,35 @@ function sharedFiles(items) {
   return [...files].filter(([,names]) => names.size > 1).map(([file,names]) => ({file,names:[...names]}));
 }
 
-if (typeof module !== 'undefined') module.exports = {parseLibrary, sharedFiles};
+function compatibilityLabel(value) {
+  const label=(value||'').trim();
+  const week=/^w?\s*(\d+)$/i.exec(label);
+  if (week) return 'w'+Number(week[1]);
+  return /^all$/i.test(label)?'All':label||'Unspecified';
+}
+
+const catalog_fields = {
+  author:item=>item.author.trim()||'Unknown',
+  version:item=>item.version.trim()||'Unspecified',
+  compatibility:item=>compatibilityLabel(item.compatibility),
+  format:item=>Object.keys(item.downloads||{}).length?Object.keys(item.downloads).map(type=>type.toUpperCase()):['Unspecified']
+};
+
+const compare = (a,b)=>a.localeCompare(b,undefined,{numeric:true,sensitivity:'base'});
+
+function choices(items,field) {
+  const values=new Map();
+  for (const item of items) for (const value of [catalog_fields[field](item)].flat())
+    if (!values.has(value.toLowerCase())) values.set(value.toLowerCase(),value);
+  return [...values.values()].sort(compare);
+}
+
+function filterCatalog(items,filters,sort='name') {
+  const matching=items.filter(item=>Object.entries(filters).every(([key,value])=>
+    !value || [catalog_fields[key](item)].flat().some(entry=>entry.toLowerCase()===value.toLowerCase())));
+  const [field,direction]=sort.split(':');
+  const key=item=>field==='name'?item.name:[catalog_fields[field](item)].flat().sort(compare).join(', ');
+  return matching.sort((a,b)=>(direction==='desc'?-1:1)*compare(key(a),key(b))||compare(a.name,b.name));
+}
+
+if (typeof module !== 'undefined') module.exports = {parseLibrary, sharedFiles, compatibilityLabel, choices, filterCatalog};

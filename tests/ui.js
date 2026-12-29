@@ -34,3 +34,19 @@ check(!html.includes('<header>'), 'Legacy header present');
 check(!html.includes('<footer>'),'Legacy footer present');
 check(html.indexOf('id="refresh"')<html.indexOf('id="game"'),'Incorrect control order');
 check(!source.includes('toUpperCase(),button'),'Letter avatars present');
+
+const {compatibilityLabel,choices,filterCatalog}=require('../ui/pages/model');
+const mods=[
+  {name:'Z',author:'Ben',version:'1.10',compatibility:'264',downloads:{pak:'x'}},
+  {name:'A',author:'alice',version:'1.2',compatibility:'W117',downloads:{exmodz:'x'}},
+  {name:'B',author:'Alice',version:'1.12',compatibility:'w264',downloads:{pak:'x',exmod:'x'}},
+  {name:'C',author:'Ben',version:'2',compatibility:'ALL',downloads:{}}
+];
+check(compatibilityLabel('W117')==='w117','Compatibility normalization');
+check(choices(mods,'author').length===2,'Case-insensitive author options');
+check(choices(mods,'compatibility').length===3,'Week grouping');
+check(filterCatalog(mods,{author:'alice',compatibility:'w264',format:'EXMOD'})[0].name==='B','Combined filters');
+check(filterCatalog(mods,{version:'1.2'}).length===1,'Version filter');
+check(filterCatalog(mods,{},'version:desc').map(x=>x.name).join(',')==='C,B,Z,A','Natural version sort');
+check(!html.includes('id="notice"'),'Old notification label exists');
+check(html.includes('id="readme_dialog"'),'Readme modal absent');

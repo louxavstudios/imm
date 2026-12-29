@@ -11,15 +11,21 @@ async function testLayout() {
     const errors=[];
     page.on('pageerror',error=>errors.push(error.message));
     await page.addInitScript(()=>{
-      const mod={name:'Better mining',author:'Example',version:'2.0',fileName:'mining'};
+      const mod={name:'Better mining',author:'Example',version:'2.0',fileName:'mining',compatibility:'W264',readmeURL:'https://github.com/a/b/blob/main/README.md'};
       const fields=Object.fromEntries(Object.entries({...mod,description:'Mine with friends.'}).map(([key,stringValue])=>[key,{stringValue}]));
-      const library={extracted:{mods:[mod]},database:{documents:[{fields}]},details:{mining:{}},packages:[],warnings:[],history:''};
+      const other=Object.fromEntries(Object.entries({name:'Other',author:'Another',version:'1.10',compatibility:'117'}).map(([key,stringValue])=>[key,{stringValue}]));
+      fields.files={mapValue:{fields:{pak:{stringValue:'https://github.com/a/b'}}}};
+      other.files={mapValue:{fields:{exmodz:{stringValue:'https://github.com/a/b'}}}};
+      const library={extracted:{mods:[mod]},database:{documents:[{fields},{fields:other}]},details:{mining:{localReadme:true}},packages:[],warnings:[],history:''};
       const config={mods:[{name:'Better mining',author:'Example',version:'1.0'},{name:'Missing mod',author:'B'}],options:[]};
       window.reports=[];
       window.invokeBridge=async req=>{
         if (req.action==='report') window.reports.push(req.text);
+        if (req.action==='readme') return {result:'fixture'};
+        if (req.action==='readme_status') return {result:{text:'# Instructions\n\n**Steps**\n- Start\n\n<img src=x onerror=alert(1)>',source:'README.md'}};
+        if (req.action==='manager') return {error:'IMM is already running. Switch to its window.'};
         return {result:req.action==='library'?library:req.action==='config'?
-        (req.mode==='paste'?config:null):{status:'current',installed:'2.5.2',latest:'2.5.2'}};};
+        (req.mode==='paste'?config:req.mode==='apply'?req.config:null):{status:'current',installed:'2.5.2',latest:'2.5.2'}};};
     });
     await page.goto(pathToFileURL(resolve('ui/pages/index.html')).href);
     await page.waitForSelector('.item');
@@ -41,6 +47,30 @@ async function testLayout() {
     await page.getByText('Paste from clipboard').click();
     await page.getByText('2 selected · 1 missing').waitFor();
     assert((await page.locator('aside').innerText()).includes('Local version 2.0'));
+    await page.getByText('Apply selection').click();
+    await page.waitForFunction(()=>window.reports.some(text=>text.startsWith('Selection saved.')));
+    await page.click('#help');
+    await page.click('#manager');
+    await page.waitForFunction(()=>window.reports.some(text=>text.startsWith('IMM is already running')));
+    await page.click('[data-tab="catalog"]');
+    await page.click('#filter_toggle');
+    await page.selectOption('#filter_author','Example');
+    await page.selectOption('#filter_version','2.0');
+    await page.selectOption('#filter_compatibility','w264');
+    await page.selectOption('#filter_format','PAK');
+    assert.equal(await page.locator('.item').count(),1);
+    await page.waitForFunction(()=>document.querySelector('.item img')?.complete);
+    assert.equal(await page.locator('.item img').evaluate(el=>getComputedStyle(el).objectFit),'cover');
+    await page.getByRole('button',{name:'Readme',exact:true}).click();
+    await page.locator('#readme_dialog[open] article h2').waitFor();
+    assert((await page.locator('#readme_body').innerText()).includes('Instructions'));
+    assert.equal(await page.locator('#readme_body img').count(),0);
+    await page.keyboard.press('Escape');
+    assert(!(await page.isVisible('#readme_dialog')));
+    await page.click('#reset_filters');
+    await page.selectOption('#sort','version');
+    assert((await page.locator('.item').first().innerText()).includes('Other'));
+    await page.click('#filter_toggle');
     await page.fill('#search','mining');
     assert.equal(await page.locator('nav [aria-pressed=true]').innerText(),'Browse Mods');
     await page.click('#help');
@@ -49,16 +79,16 @@ async function testLayout() {
     assert(!(await page.isVisible('#choose')));
     assert(await page.evaluate(()=>document.querySelectorAll('#titlebar svg path').length===9 &&
       [...document.querySelectorAll('nav button')].every(el=>getComputedStyle(el).borderTopWidth==='0px')));
-    assert.equal(await page.evaluate(()=>window.reports.length),0);
+    await page.evaluate(()=>window.reports.length=0);
     for (const control of ['version','updates','mirror']) {
       await page.click('#help');
       await page.click('#'+control);
     }
     assert.deepEqual(await page.evaluate(()=>window.reports),[
-      'Original IMM\nInstalled version 2.5.2','Original IMM 2.5.2 is up to date.','Louxav IMM 0.0.4 is up to date.'
+      'Original IMM\nInstalled version 2.5.2','Original IMM 2.5.2 is up to date.','Louxav IMM 0.0.5 is up to date.'
     ]);
     assert.deepEqual(errors,[]);
-    console.log('Two-panel UI, fallback artwork, sharing, search and Help passed at 1200, 850 and 640 px.');
+    console.log('Two-panel UI, fallback artwork, sharing, filters, readme and native reports passed at 1200, 850 and 640 px.');
   } finally {await browser.close();}
 }
 testLayout().catch(error=>{console.error(error);process.exitCode=1;});

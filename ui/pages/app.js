@@ -4,14 +4,12 @@ const tabs = {catalog:'Browse Mods',local:'Library'};
 const search = find('#search'), list = find('#items'), panel = find('aside');
 let config, preview, view='details';
 let data, active = 'catalog', selected, warnings = '';
+let filters_open=false;
 function element(tag,text,parent) {
   const node = document.createElement(tag);
   node.textContent = text;
   parent.append(node);
   return node;
-}
-function notice(message='') {
-  find('#notice').textContent = [message,warnings].filter(Boolean).join(' · ');
 }
 async function request(route,body={}) {
   const reply = await window.invokeBridge({action:route,...body});
@@ -23,7 +21,7 @@ async function request(route,body={}) {
 }
 function safely(action) {
   return async () => {
-    try {await action();} catch(error) {notice(error.message);}
+    try {await action();} catch(error) {await report(error.message,true);}
   };
 }
 
@@ -85,11 +83,14 @@ function thumbnail(item,parent,lazy=false) {
   }
   const local=/^data:image\/(png|webp|jpeg);base64,/.test(item.image);
   const sources=[local?item.image:url?.href,'missing.jpg',fallback].filter(Boolean);
-  img.onerror=()=>{
-    if (sources.length) img.src=sources.shift();
-    else {img.onerror=null;img.removeAttribute('src');}
-  };
-  img.src=sources.shift();
+  function nextImage() {
+    if (!sources.length) {img.onerror=null;img.removeAttribute('src');return;}
+    const source=sources.shift();
+    img.classList.toggle('placeholder',source==='missing.jpg'||source===fallback);
+    img.src=source;
+  }
+  img.onerror=nextImage;
+  nextImage();
 }
 function meta(item) {
   return [item.author || 'Unknown author',item.version && 'v'+item.version].filter(Boolean).join('  ·  ');
@@ -114,7 +115,7 @@ function details() {
   if (item.key) button(row,'Open extracted files ↗',()=>request('folder',{key:item.key}),true);
   for (const [type,href] of Object.entries(item.downloads||{}))
     link(row,'Download '+type.toUpperCase(),href,!row.children.length);
-  link(row,'Readme',item.readme);
+  if (item.localReadme || githubUrl(item.readme)) button(row,'Readme',()=>openReadme(item));
   if (!item.key) button(row,'Open IMM to import ↗',openManager);
   element('h3','Description',panel);
   element('p',item.description || 'No description provided by the author.',panel);
@@ -144,13 +145,16 @@ function render() {
   for (const tab of find('nav').children) tab.setAttribute('aria-pressed',tab.dataset.tab===active);
   find('#share').hidden=active!=='local';
   find('#title').textContent=tabs[active];
+  find('#filter_toggle').hidden=active!=='catalog';
+  find('#filters').hidden=active!=='catalog'||!filters_open;
   if (!data) return;
   const term=search.value.toLowerCase().trim();
-  const items=data[active].filter(item=>[item.name,item.author,item.description].join(' ').toLowerCase().includes(term));
+  let items=data[active].filter(item=>[item.name,item.author,item.description].join(' ').toLowerCase().includes(term));
+  if (active==='catalog') items=filterCatalog(items,readFilters(),find('#sort').value);
   if (!items.includes(selected)) selected=items[0];
   find('#summary').textContent=items.length;
   list.replaceChildren();
-  if (!items.length) element('p',term?'No matches.':'Your library is empty.',list);
+  if (!items.length) element('p',active==='catalog'?'No matching mods.':term?'No matches.':'Your library is empty.',list);
   const rows=document.createDocumentFragment();
   for (const item of items) {
     const entry=element('button','',rows);
@@ -198,7 +202,7 @@ function packages() {
       const result=await request('toggle',{name:item.name});
       await refresh();
       packages();
-      notice(result.message);
+      await report(result.message);
     });
   }
   if (!data.packages.length) element('p','No PAK files found.',panel);
@@ -228,11 +232,11 @@ function sharing(reset=false) {
       preview=incoming;
       sharing();
       panel.scrollTop=0;
-      notice('Previewing imported configuration. Apply to save it.');
+      await report('Configuration imported. Review missing mods and versions, then apply to save the selection.');
     });
   const exports=group();
-  button(exports,'Copy to clipboard',async()=>{await transfer('copy');notice('Configuration copied.');});
-  button(exports,'Export .txt',async()=>{if (await transfer('save')) notice('Configuration exported.');});
+  button(exports,'Copy to clipboard',async()=>{await transfer('copy');await report('Configuration copied to the clipboard.');});
+  button(exports,'Export .txt',async()=>{if (await transfer('save')) await report('Configuration exported.');});
   const options=group();
   button(options,'All mods',()=>{preview=makeConfig(selectable());sharing();});
   button(options,'Clear',()=>{preview=makeConfig([]);sharing();});
@@ -249,7 +253,7 @@ function sharing(reset=false) {
     config=await transfer('apply');
     render();
     sharing(true);
-    notice('Selection saved. '+missing+' missing from this library.');
+    await report('Selection saved. '+missing+' missing from this library.');
   },true).disabled=!preview.mods.length;
   button(actions,'Back to details',details);
   preview.mods.forEach((mod,index)=>{
@@ -285,18 +289,83 @@ function sharing(reset=false) {
   });
   panel.scrollTop=top;
 }
-async function refresh() {
+async function refresh(manual=false) {
+  const previous_warnings=warnings;
   const next=await request('library');
   data=next;
   warnings=data.warnings.join(' · ');
   config=null;
   try {config=await request('config',{mode:'load'});}
   catch(error) {warnings=[warnings,error.message].filter(Boolean).join(' · ');}
+  populateFilters();
   selected=data[active].find(item=>item.name===selected?.name && item.author===selected?.author);
   render();
-  notice();
+  if (warnings && (manual || warnings!==previous_warnings)) await report(warnings,true);
 }
-async function openManager() {await request('manager');notice('Refresh after making changes in IMM.');}
+function readFilters() {
+  return Object.fromEntries(Object.keys(catalog_fields).map(key=>[key,find('#filter_'+key).value]));
+}
+function populateFilters() {
+  for (const key of Object.keys(catalog_fields)) {
+    const select=find('#filter_'+key);
+    const previous=select.value;
+    const all=element('option','All',document.createDocumentFragment());
+    all.value='';
+    select.replaceChildren(all);
+    for (const value of choices(data.catalog,key)) {
+      const option=element('option',value,select);
+      option.value=value;
+    }
+    select.value=[...select.options].some(option=>option.value===previous)?previous:'';
+  }
+}
+find('#filter_toggle').onclick=()=>{
+  filters_open=!filters_open;
+  find('#filter_toggle').setAttribute('aria-expanded',filters_open);
+  find('#filters').hidden=!filters_open;
+};
+for (const key of ['sort',...Object.keys(catalog_fields).map(key=>'filter_'+key)]) {
+  find('#'+key).onchange=()=>{list.scrollTop=0;render();};
+}
+find('#reset_filters').onclick=()=>{
+  for (const key of Object.keys(catalog_fields)) find('#filter_'+key).value='';
+  find('#sort').value='name';
+  list.scrollTop=0;render();
+};
+
+const reader=find('#readme_dialog'), readme_body=find('#readme_body');
+let reader_generation=0;
+find('#readme_close').onclick=()=>reader.close();
+reader.addEventListener('close',()=>{reader_generation++;readme_body.replaceChildren();});
+async function openReadme(item) {
+  const generation=++reader_generation;
+  find('#readme_title').textContent=item.name;
+  find('#readme_source').textContent='';
+  readme_body.replaceChildren();
+  element('p','Loading readme…',readme_body);
+  if (!reader.open) reader.showModal();
+  try {
+    const id=await request('readme',{key:item.key,url:item.readme});
+    while (reader.open && generation===reader_generation) {
+      const result=await request('readme_status',{id});
+      if (!reader.open || generation!==reader_generation) return;
+      if (result) {
+        find('#readme_source').textContent=result.source;
+        readme_body.replaceChildren();
+        markdown(readme_body,result.text,result.source);
+        if (!readme_body.childNodes.length) element('p','This readme is empty.',readme_body);
+        readme_body.scrollTop=0;
+        return;
+      }
+      await new Promise(resolve=>setTimeout(resolve,250));
+    }
+  } catch (error) {
+    if (generation!==reader_generation || !reader.open) return;
+    reader.close();
+    throw error;
+  }
+}
+async function openManager() {await request('manager');await report('Original IMM opened. Refresh the library after making changes.');}
 for (const [key,label] of Object.entries(tabs)) {
   const tab=element('button','',find('nav'));
   tab.dataset.tab=key;
@@ -308,7 +377,7 @@ find('#share').onclick=()=>sharing(true);
 search.oninput=()=>{active='catalog';list.scrollTop=0;render();};
 document.onkeydown=event=>{
   if (event.key==='Escape') toggleMenu(false);
-  if (event.key==='/' && document.activeElement!==search) {event.preventDefault();search.focus();}
+  if (event.key==='/' && !reader.open && document.activeElement!==search) {event.preventDefault();search.focus();}
 };
 render();
 find('#choose').onclick=safely(async()=>{
@@ -322,7 +391,7 @@ find('#choose').onclick=safely(async()=>{
 });
 find('#refresh').onclick=safely(async()=>{
   const previous=view;
-  await refresh();
+  await refresh(true);
   if (previous==='sharing') sharing();
   if (previous==='packages') packages();
 });
@@ -390,7 +459,7 @@ async function checkMirror(manual) {
       }
       if (result.status==='error') throw Error(result.error);
       if (result.status==='current' || result.status==='deferred') {
-        if (manual && result.status==='current') await report('Louxav IMM 0.0.4 is up to date.');
+        if (manual && result.status==='current') await report('Louxav IMM 0.0.5 is up to date.');
         return;
       }
       await new Promise(resolve=>setTimeout(resolve,650));
