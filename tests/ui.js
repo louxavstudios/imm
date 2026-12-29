@@ -30,3 +30,7 @@ const bar = html.split('<main>')[0];
 for (const control of ['<nav','id="search"','id="refresh"','id="close"','id="maximize"','id="minimize"'])
   check(bar.includes(control), 'Missing titlebar control '+control);
 check(!html.includes('<header>'), 'Legacy header present');
+
+check(!html.includes('<footer>'),'Legacy footer present');
+check(html.indexOf('id="refresh"')<html.indexOf('id="game"'),'Incorrect control order');
+check(!source.includes('toUpperCase(),button'),'Letter avatars present');

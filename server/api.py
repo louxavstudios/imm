@@ -1,7 +1,8 @@
 """EDK entry point. No network listener or browser-facing file API."""
 import ctypes
 import json
-from server import updater
+from server import updater, sharing
+import base64
 import os
 from pathlib import Path
 import subprocess
@@ -81,7 +82,14 @@ def snapshot(root):
         key = entry['fileName']
         detail = read(mod_folder(root, key) / (key + '.EXMOD'), None)
         if detail:
-            details[key] = {field: detail.get(field) for field in ('author', 'version', 'description')}
+            details[key] = {field: detail.get(field) for field in ('author', 'version', 'description', 'imageURL', 'readmeURL', 'week')}
+            folder = mod_folder(root, key)
+            for suffix in ('.png', '.jpg', '.jpeg', '.webp'):
+                icon = folder / (key + suffix)
+                if icon.is_file() and not icon.is_symlink() and icon.stat().st_size <= 512000:
+                    mime = suffix[1:].replace('jpg', 'jpeg')
+                    details[key]['art'] = 'data:image/' + mime + ';base64,' + base64.b64encode(icon.read_bytes()).decode('ascii')
+                    break
             details[key]['Rows'] = [{'CurrentFile': name} for name in
                                     dict.fromkeys(row.get('CurrentFile') for row in detail.get('Rows') or []) if name]
     packages = []
@@ -133,6 +141,8 @@ def dispatch(request):
     if action == 'choose':
         return choose()
     root = locate()
+    if action == 'config':
+        return sharing.transfer(root, request)
     if action == 'library':
         return snapshot(root)
     if action in ('version', 'updates'):

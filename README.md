@@ -1,26 +1,28 @@
-# IMM 0.0.2 · Louxav Studio
+# IMM 0.0.3 · Louxav Studio
 
 A Windows desktop front end for [Jimk72’s Icarus Mod Manager](https://github.com/Jimk72/Icarus_Software), built with [Ecxo Interactive EDK](https://github.com/ecxogames/edk). The EDK C++ window hosts the Louxav UI in WebView2 and calls embedded Python through invokeBridge. No Node server, browser tab or separate Python installation is required at runtime.
 
 ## Install
 
-Download **IMM-Setup-0.0.2.exe** from [Releases](https://github.com/louxavstudios/imm/releases). Requires 64-bit Windows, Microsoft Edge WebView2 Runtime and a trusted original IMM installation. Launch IMM from Start. Use **Locate IMM** if your installation is not detected. Your folder selection is saved under %LOCALAPPDATA%\Louxav\IMM.
+Download **IMM-Setup-0.0.3.exe** from [Releases](https://github.com/louxavstudios/imm/releases). Requires 64-bit Windows, Microsoft Edge WebView2 Runtime and a trusted original IMM installation. Launch IMM from Start. Use **Locate IMM** if your installation is not detected. Your folder selection is saved under %LOCALAPPDATA%\Louxav\IMM.
 
 
 ## Desktop controls and updates
 
 The custom EDK titlebar holds the tabs, search, refresh and window controls. Drag the open space between the tabs and search. Press / to search. File selection and package confirmation use Windows dialogs.
 
-Louxav IMM checks the latest stable release in this private repository on startup. Install GitHub CLI and sign in with `gh auth login` using an account with repository access. Click **Louxav IMM 0.0.2** to check again. After approval the app downloads the matching installer, verifies its SHA-256 against GitHub release metadata and requests Windows elevation. The installer is unsigned. Declining keeps the current version. The original manager has its own separate update check.
+Louxav IMM checks the latest stable release in this private repository on startup. Install GitHub CLI and sign in with `gh auth login` using an account with repository access. Click **Louxav IMM 0.0.3** to check again. After approval the app downloads the matching installer, verifies its SHA-256 against GitHub release metadata and requests Windows elevation. The installer is unsigned. Declining keeps the current version. The original manager has its own separate update check.
 
-## What works
+## Browse Mods and Library
 
-- Search extracted mods, descriptions and the cached catalog. Press / to search. The refresh icon rereads disk after IMM changes. Version differences are exact string comparisons by matching author and name, not upgrade recommendations.
-- Open GitHub EXMODZ downloads and author notes from catalog records that expose supported links. Review third-party mods before importing them.
-- Prepare an ordered merge checklist. Shared EXMOD file names show potential overlap, not confirmed conflicts. Copy the list before closing or reloading. The selection is not sent to IMM.
-- Review the last recorded merge separately from the game's top-level mods folder.
-- Enable or disable an individual PAK by changing its suffix between .pak and .pak.disabled. Close the game and IMM and back up mods first. This requires a writable game folder. The operation refuses existing destinations. A merged PAK toggles as one unit. Rebuilding in IMM may recreate an enabled copy.
-- Launch Icarus through Steam and compare the local executable version to the official BetaInfo.json feed on demand.
+Search switches to Browse Mods immediately. Each list has a details panel with artwork, available formats, description, versions, compatibility, dates and file information where supplied. Local images and GitHub-hosted mod artwork take precedence over the bundled [placeholder](https://static.vecteezy.com/system/resources/thumbnails/004/141/669/small/no-photo-or-blank-image-icon-loading-images-or-missing-image-mark-image-not-available-or-image-coming-soon-sign-simple-nature-silhouette-in-frame-isolated-illustration-vector.jpg). Use the question mark beside Launch Icarus for update checks, installation location, original IMM and game file controls.
+
+### Share a configuration
+
+1. Open Library and select Import / Export. Start with all extracted mods, your previously saved selection or the last recorded merge. Remove, add and order entries as needed.
+2. Copy to clipboard or export a UTF-8 .txt file. The list contains names, authors, versions and merge options. It excludes paths and mod binaries.
+3. Your friend can paste the configuration or import the text file, check missing mods and version differences and apply the selection. Louxav saves it under %LOCALAPPDATA% per IMM installation. Changes to a preview are discarded when leaving it unless applied.
+4. Download missing mods from the catalog, then import, merge and install in original IMM. A saved list does not alter your game files.
 
 ## Compatibility boundary
 
@@ -39,4 +41,4 @@ node tests/ui.js
 python build.py
 ```
 
-The app and installer icon use the [Icarus emblem](https://icarus.wiki.gg/images/Icarus_Emblem.png?3e0996). For an offline copy, place the source PNG at emblem.png before building. The build downloads the pinned EDK commit, SDK headers and runtime dependencies, then runs the EDK installer builder. Reserve sdk/ for the generated checkout. The installer is written to sdk/dist/IMM-Setup-0.0.2.exe.
+The app and installer icon use the [Icarus emblem](https://icarus.wiki.gg/images/Icarus_Emblem.png?3e0996). For an offline copy, place the source PNG at emblem.png before building. The build downloads the pinned EDK commit, SDK headers and runtime dependencies, then runs the EDK installer builder. Reserve sdk/ for the generated checkout. The installer is written to sdk/dist/IMM-Setup-0.0.3.exe.
