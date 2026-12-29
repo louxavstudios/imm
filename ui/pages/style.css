@@ -6,14 +6,15 @@ button,a{font:inherit;font-weight:500;cursor:pointer;color:#ccc;border:0;backgro
 button:hover,a:hover{background:#ffffff0f;color:white}
 button:disabled{opacity:.5;cursor:default}
 :focus-visible,label:focus-within{outline:2px solid #ccc;outline-offset:-2px}
-svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+svg{width:19px;height:19px;fill:currentColor;flex:none}
 .primary{background:#f4f4f4;color:#111;font-weight:600}
 .primary:hover{background:#ddd;color:black}
 #titlebar,nav,label,#controls,.toolbar,.identity,.actions,.item,.line{display:flex;align-items:center;gap:8px}
 #titlebar{height:54px;background:#151515;border-bottom:1px solid #333;padding-left:14px;gap:5px}
-nav{align-self:end;gap:2px}
-nav button{height:42px;padding:0 19px;border:1px solid transparent;border-bottom:0;border-radius:10px 10px 0 0;font-size:13px;color:#aaa;white-space:nowrap}
-nav button[aria-pressed=true]{background:#292929;color:white;border-color:#414141;box-shadow:inset 0 2px #ddd}
+nav{gap:4px}
+nav button{height:34px;padding:0 13px;border:0;border-radius:8px;font-size:13px;color:#aaa;white-space:nowrap}
+nav button[aria-pressed=true]{background:#303030;color:white}
+nav button svg,#menu svg{width:17px;height:17px}
 #drag{flex:1 0 28px;align-self:stretch}
 label{background:#222;border:1px solid #383838;border-radius:8px;padding:0 10px;height:33px;width:clamp(130px,25vw,330px);color:#aaa;font-size:13px;min-width:68px}
 input{background:none;border:none;font:inherit;color:white;outline:none!important;width:100%;min-width:0}
@@ -22,11 +23,12 @@ kbd{font:12px Inter,sans-serif;border:1px solid #444;border-radius:4px;padding:1
 #game{font-size:13px;height:33px;white-space:nowrap}
 #game svg{width:15px}
 #controls{align-self:stretch;gap:0}
-#controls button{font:11px "Segoe Fluent Icons","Segoe MDL2 Assets";border-radius:0;width:44px;padding:0;height:100%}
+#controls button{border-radius:0;width:44px;padding:0;height:100%}
+#controls svg{width:17px;height:17px}
 #close:hover{background:#c42b1c}
 #menu{position:fixed;z-index:5;top:48px;right:134px;width:278px;max-height:calc(100vh - 60px);overflow:auto;background:#222;border:1px solid #414141;box-shadow:0 12px 36px #0009;border-radius:12px;padding:7px}
-#menu strong,#update_status:not(:empty){display:block;color:#aaa;font-size:12px;padding:9px 11px;line-height:1.5}
-#menu button{display:flex;justify-content:start;width:100%;font-size:13px}
+#menu strong{display:block;color:#aaa;font-size:12px;padding:9px 11px;line-height:1.5}
+#menu button,#menu a{gap:11px;display:flex;justify-content:start;width:100%;font-size:13px}
 hr{border:none;border-top:1px solid var(--line)}
 main{height:calc(100vh - 54px);padding:clamp(12px,2.4vw,32px);display:flex;flex-direction:column;max-width:1650px;margin:auto}
 #notice:not(:empty){padding:0 0 14px;color:#ddd;font-size:13px;overflow-wrap:anywhere;max-height:15vh;overflow:auto}

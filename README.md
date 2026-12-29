@@ -1,17 +1,19 @@
-# IMM 0.0.3 · Louxav Studio
+# IMM 0.0.4 · Louxav Studio
 
 A Windows desktop front end for [Jimk72’s Icarus Mod Manager](https://github.com/Jimk72/Icarus_Software), built with [Ecxo Interactive EDK](https://github.com/ecxogames/edk). The EDK C++ window hosts the Louxav UI in WebView2 and calls embedded Python through invokeBridge. No Node server, browser tab or separate Python installation is required at runtime.
 
 ## Install
 
-Download **IMM-Setup-0.0.3.exe** from [Releases](https://github.com/louxavstudios/imm/releases). Requires 64-bit Windows, Microsoft Edge WebView2 Runtime and a trusted original IMM installation. Launch IMM from Start. Use **Locate IMM** if your installation is not detected. Your folder selection is saved under %LOCALAPPDATA%\Louxav\IMM.
+Download **IMM-Setup-0.0.4.exe** from [Releases](https://github.com/louxavstudios/imm/releases). Requires 64-bit Windows, Microsoft Edge WebView2 Runtime and a trusted original IMM installation. Launch IMM from Start. Use **Locate IMM** if your installation is not detected. Your folder selection is saved under %LOCALAPPDATA%\Louxav\IMM.
 
 
 ## Desktop controls and updates
 
 The custom EDK titlebar holds the tabs, search, refresh and window controls. Drag the open space between the tabs and search. Press / to search. File selection and package confirmation use Windows dialogs.
 
-Louxav IMM checks the latest stable release in this private repository on startup. Install GitHub CLI and sign in with `gh auth login` using an account with repository access. Click **Louxav IMM 0.0.3** to check again. After approval the app downloads the matching installer, verifies its SHA-256 against GitHub release metadata and requests Windows elevation. The installer is unsigned. Declining keeps the current version. The original manager has its own separate update check.
+Louxav IMM checks the latest stable release in this private repository on startup. Install GitHub CLI and sign in with `gh auth login` using an account with repository access. Choose **Help → Check for app updates** to check again. After approval the app downloads the matching installer, verifies its SHA-256 against GitHub release metadata and requests Windows elevation. The installer is unsigned. Declining keeps the current version. The original manager has its own separate update check.
+
+Manual version and update checks show results in Windows dialogs. Automatic checks stay quiet unless a release is available. Icons use [Material Symbols Rounded](https://github.com/google/material-design-icons) by Google, bundled under the [Apache 2.0 license](ui/pages/material-license.txt).
 
 ## Browse Mods and Library
 
@@ -41,4 +43,4 @@ node tests/ui.js
 python build.py
 ```
 
-The app and installer icon use the [Icarus emblem](https://icarus.wiki.gg/images/Icarus_Emblem.png?3e0996). For an offline copy, place the source PNG at emblem.png before building. The build downloads the pinned EDK commit, SDK headers and runtime dependencies, then runs the EDK installer builder. Reserve sdk/ for the generated checkout. The installer is written to sdk/dist/IMM-Setup-0.0.3.exe.
+The app and installer icon use the [Icarus emblem](https://icarus.wiki.gg/images/Icarus_Emblem.png?3e0996). For an offline copy, place the source PNG at emblem.png before building. The build downloads the pinned EDK commit, SDK headers and runtime dependencies, then runs the EDK installer builder. Reserve sdk/ for the generated checkout. The installer is written to sdk/dist/IMM-Setup-0.0.4.exe.

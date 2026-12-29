@@ -2,37 +2,38 @@
 <html lang="en"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="referrer" content="no-referrer"><title>IMM • Louxav Studio</title>
-<link rel="stylesheet" href="style.css"><script defer src="model.js"></script><script defer src="app.js"></script>
+<link rel="stylesheet" href="style.css"><script defer src="icons.js"></script><script defer src="model.js"></script><script defer src="app.js"></script>
 </head><body>
 <div id="titlebar">
 <nav aria-label="Manager views"></nav>
 <div id="drag" aria-hidden="true"></div>
-<label><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
+<label data-icon="search">
 <input id="search" type="search" placeholder="Search mods or authors" aria-label="Search mods or authors"><kbd>/</kbd></label>
-<button id="refresh" aria-label="Refresh" title="Refresh from IMM"><svg viewBox="0 0 24 24"><path d="M20 10a8 8 0 1 0-2 8M20 4v6h-6"/></svg></button>
-<button id="game" class="primary" title="Launch Icarus" aria-label="Launch Icarus"><svg viewBox="0 0 24 24"><path fill="currentColor" d="M7 4.8a1 1 0 0 1 1.5-.85l12 7.2a1 1 0 0 1 0 1.7l-12 7.2A1 1 0 0 1 7 19Z"/></svg><span>Launch Icarus</span></button>
-<button id="help" title="Help and settings" aria-label="Help and settings" aria-expanded="false" aria-controls="menu"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.4 9a2.65 2.65 0 1 1 4.3 2.1c-1.3.9-1.7 1.2-1.7 2.4M12 17h.01"/></svg></button>
+<button id="refresh" data-icon="refresh" aria-label="Refresh" title="Refresh from IMM"></button>
+<button id="game" data-icon="play" class="primary" title="Launch Icarus" aria-label="Launch Icarus"><span>Launch Icarus</span></button>
+<button id="help" data-icon="help" title="Help and settings" aria-label="Help and settings" aria-expanded="false" aria-controls="menu"></button>
 <div id="controls">
-<button id="minimize" title="Minimize" aria-label="Minimize">&#xE921;</button>
-<button id="maximize" title="Maximize or restore" aria-label="Maximize or restore">&#xE922;</button>
-<button id="close" title="Close" aria-label="Close">&#xE8BB;</button>
+<button id="minimize" data-icon="minimize" title="Minimize" aria-label="Minimize"></button>
+<button id="maximize" data-icon="maximize" title="Maximize or restore" aria-label="Maximize or restore"></button>
+<button id="close" data-icon="close" title="Close" aria-label="Close"></button>
 </div></div>
 <div id="menu" hidden>
-<strong>Louxav IMM · 0.0.3</strong>
-<button id="mirror">Check for app updates</button>
-<div id="update_status" role="status"></div>
-<hr><strong id="version">Original IMM</strong>
-<button id="choose">Locate IMM…</button>
-<button id="updates">Check original IMM for updates</button>
-<button id="manager">Open original IMM ↗</button>
-<button id="packages">Manage game files</button>
+<strong>Louxav IMM · 0.0.4</strong>
+<button id="mirror" data-icon="update">Check for app updates</button>
+<a id="releases" data-icon="external" href="https://github.com/louxavstudios/imm/releases/latest" target="_blank" rel="noopener noreferrer">View releases</a>
+<hr><strong>Original IMM</strong>
+<button id="version" data-icon="info">Check installed version</button>
+<button id="choose" data-icon="folder">Locate IMM…</button>
+<button id="updates" data-icon="update">Check original IMM for updates</button>
+<button id="manager" data-icon="external">Open original IMM</button>
+<button id="packages" data-icon="files">Manage game files</button>
 </div>
 <main>
 <div id="notice" role="status"></div>
 <section>
 <div id="left">
 <div class="toolbar"><h1 id="title">Browse Mods</h1><span id="summary"></span>
-<button id="share" hidden title="Import or export a mod configuration"><svg viewBox="0 0 24 24"><path d="M7 3v14m-4-4 4 4 4-4M17 21V7m-4 4 4-4 4 4"/></svg>Import / Export</button>
+<button id="share" data-icon="share" hidden title="Import or export a mod configuration">Import / Export</button>
 </div>
 <div id="items"></div>
 </div>

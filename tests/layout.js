@@ -15,8 +15,11 @@ async function testLayout() {
       const fields=Object.fromEntries(Object.entries({...mod,description:'Mine with friends.'}).map(([key,stringValue])=>[key,{stringValue}]));
       const library={extracted:{mods:[mod]},database:{documents:[{fields}]},details:{mining:{}},packages:[],warnings:[],history:''};
       const config={mods:[{name:'Better mining',author:'Example',version:'1.0'},{name:'Missing mod',author:'B'}],options:[]};
-      window.invokeBridge=async req=>({result:req.action==='library'?library:req.action==='config'?
-        (req.mode==='paste'?config:null):{status:'current',installed:'2.5.2'}});
+      window.reports=[];
+      window.invokeBridge=async req=>{
+        if (req.action==='report') window.reports.push(req.text);
+        return {result:req.action==='library'?library:req.action==='config'?
+        (req.mode==='paste'?config:null):{status:'current',installed:'2.5.2',latest:'2.5.2'}};};
     });
     await page.goto(pathToFileURL(resolve('ui/pages/index.html')).href);
     await page.waitForSelector('.item');
@@ -44,6 +47,16 @@ async function testLayout() {
     assert(await page.isVisible('#choose'));
     await page.keyboard.press('Escape');
     assert(!(await page.isVisible('#choose')));
+    assert(await page.evaluate(()=>document.querySelectorAll('#titlebar svg path').length===9 &&
+      [...document.querySelectorAll('nav button')].every(el=>getComputedStyle(el).borderTopWidth==='0px')));
+    assert.equal(await page.evaluate(()=>window.reports.length),0);
+    for (const control of ['version','updates','mirror']) {
+      await page.click('#help');
+      await page.click('#'+control);
+    }
+    assert.deepEqual(await page.evaluate(()=>window.reports),[
+      'Original IMM\nInstalled version 2.5.2','Original IMM 2.5.2 is up to date.','Louxav IMM 0.0.4 is up to date.'
+    ]);
     assert.deepEqual(errors,[]);
     console.log('Two-panel UI, fallback artwork, sharing, search and Help passed at 1200, 850 and 640 px.');
   } finally {await browser.close();}

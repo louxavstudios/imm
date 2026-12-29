@@ -38,10 +38,15 @@ document.addEventListener('pointerdown',event=>{
   if (!event.target.closest('#menu,#help')) toggleMenu(false);
 });
 menu.addEventListener('click',event=>{
-  if (event.target.closest('button') && !event.target.closest('#mirror')) toggleMenu(false);
+  if (event.target.closest('button')) toggleMenu(false);
 });
 function button(parent,label,callback,primary=false) {
-  const control=element('button',label,parent);
+  const control=element('button',label.replace(/ ↗$/, ''),parent);
+  if (label.endsWith(' ↗')) control.append(icon('external'));
+  if (label==='↑') {
+    control.setAttribute('aria-label','Move up');
+    control.replaceChildren(icon('up'));
+  }
   if (primary) control.className='primary';
   control.onclick=safely(callback);
   return control;
@@ -61,7 +66,8 @@ function githubUrl(address) {
 function link(parent,label,address,primary=false) {
   const url=githubUrl(address);
   if (!url) return;
-  const anchor=element('a',label+' ↗',parent);
+  const anchor=element('a',label,parent);
+  anchor.append(icon('external'));
   if (primary) anchor.className='primary';
   anchor.href=url.href;
   anchor.target='_blank';
@@ -291,17 +297,10 @@ async function refresh() {
   notice();
 }
 async function openManager() {await request('manager');notice('Refresh after making changes in IMM.');}
-const icons={catalog:'M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z',
-  local:'M4 4v16 M9 4v16 M14 5l5 15 M3 20h18'};
 for (const [key,label] of Object.entries(tabs)) {
   const tab=element('button','',find('nav'));
   tab.dataset.tab=key;
-  const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
-  svg.setAttribute('viewBox','0 0 24 24');
-  const path=document.createElementNS(svg.namespaceURI,'path');
-  path.setAttribute('d',icons[key]);
-  svg.append(path);
-  tab.append(svg,label);
+  tab.append(icon(key),label);
   tab.onclick=()=>{active=key;selected=null;search.value='';list.scrollTop=0;render();};
 }
 find('#packages').onclick=packages;
@@ -319,7 +318,6 @@ find('#choose').onclick=safely(async()=>{
     list.replaceChildren();
     panel.replaceChildren();
     await refresh();
-    find('#version').textContent='Original IMM '+(await request('version')).installed;
   }
 });
 find('#refresh').onclick=safely(async()=>{
@@ -330,17 +328,27 @@ find('#refresh').onclick=safely(async()=>{
 });
 find('#manager').onclick=safely(openManager);
 find('#game').onclick=safely(()=>request('game'));
-find('#updates').onclick=safely(async()=>{
-  notice('Checking the IMM update feed…');
-  const result=await request('updates');
-  find('#version').textContent='Original IMM '+result.installed;
-  notice(result.installed===result.latest?'IMM is up to date.':
-    'Installed '+result.installed+' · Official feed '+result.latest+' · Open original IMM to run its updater.');
-});
-safely(async()=>{
-  await refresh();
-  find('#version').textContent='Original IMM '+(await request('version')).installed;
-})();
+function report(text,error=false) {
+  return request('report',{text,error});
+}
+function bindCheck(selector,route,format) {
+  const control=find(selector);
+  control.onclick=safely(async()=>{
+    control.disabled=true;
+    try {
+      const result=await request(route);
+      await report(format(result));
+    } catch (error) {
+      await report('Check failed.\n\n'+error.message,true);
+    } finally {control.disabled=false;}
+  });
+}
+bindCheck('#version','version',result=>'Original IMM\nInstalled version '+result.installed);
+bindCheck('#updates','updates',result=>result.installed===result.latest
+  ? 'Original IMM '+result.installed+' is up to date.'
+  : 'Original IMM\nInstalled version '+result.installed+'\nOfficial release '+result.latest+
+    '\n\nOpen original IMM to run its updater.');
+safely(refresh)();
 
 const titlebar = find('#titlebar');
 titlebar.onmousedown = event => {
@@ -354,18 +362,16 @@ find('#maximize').onclick=()=>window.windowMaximize();
 find('#close').onclick=()=>window.windowClose();
 function syncWindowIcon() {
   const maximized = window.outerWidth >= screen.availWidth && window.outerHeight >= screen.availHeight;
-  find('#maximize').textContent = maximized ? '\uE923' : '\uE922';
+  find('#maximize').replaceChildren(icon(maximized?'restore':'maximize'));
 }
 window.addEventListener('resize',syncWindowIcon);
 syncWindowIcon();
 
-const update_status = find('#update_status');
 let checking = false;
 async function checkMirror(manual) {
   if (checking) return;
   checking = true;
   find('#mirror').disabled=true;
-  update_status.textContent = manual ? 'Checking Louxav releases…' : '';
   try {
     let operation='check';
     while (true) {
@@ -384,24 +390,18 @@ async function checkMirror(manual) {
       }
       if (result.status==='error') throw Error(result.error);
       if (result.status==='current' || result.status==='deferred') {
-        update_status.textContent = result.status==='deferred' ? 'Update postponed until the next check.' :
-          manual ? 'Louxav IMM is up to date.' : '';
+        if (manual && result.status==='current') await report('Louxav IMM 0.0.4 is up to date.');
         return;
       }
-      if (result.status==='downloading') update_status.textContent='Downloading and verifying the Louxav installer…';
       await new Promise(resolve=>setTimeout(resolve,650));
       operation='status';
     }
   } catch (error) {
-    update_status.textContent=error.message+' ';
-    const anchor=element('a','View releases ↗',update_status);
-    anchor.href='https://github.com/louxavstudios/imm/releases/latest';
-    anchor.target='_blank';
-    anchor.rel='noopener noreferrer';
+    if (manual) await report('Louxav update failed.\n\n'+error.message,true);
   } finally {
     checking=false;
     find('#mirror').disabled=false;
   }
 }
-find('#mirror').onclick=()=>checkMirror(true);
+find('#mirror').onclick=safely(()=>checkMirror(true));
 checkMirror(false);

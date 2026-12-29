@@ -127,15 +127,22 @@ def powershell(root, script):
                                    cwd=root, creationflags=subprocess.CREATE_NO_WINDOW, timeout=12, text=True).strip()
 
 
-def ask(text):
+def message_box(text, flags):
     user = ctypes.windll.user32
     user.GetActiveWindow.restype = ctypes.c_void_p
     owner = ctypes.c_void_p(user.GetActiveWindow())
-    return user.MessageBoxW(owner, text, 'IMM • Louxav Studio', 0x124) == 6
+    return user.MessageBoxW(owner, text, 'IMM • Louxav Studio', flags)
+
+
+def ask(text):
+    return message_box(text, 0x124) == 6
 
 
 def dispatch(request):
     action = request['action']
+    if action == 'report':
+        message_box(str(request['text'])[:3000], 0x10 if request.get('error') else 0x40)
+        return {}
     if action == 'mirror':
         return updater.update(request['operation'], ask)
     if action == 'choose':

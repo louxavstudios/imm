@@ -38,3 +38,12 @@ class TestIMM(unittest.TestCase):
             for name in ('../Example.pak', 'Example.ini'):
                 with self.assertRaises(ValueError):
                     api.toggle(root, name)
+
+    def test_native_results(self):
+        with patch.object(api, 'message_box') as box:
+            for error, flags in [(False, 0x40), (True, 0x10)]:
+                api.dispatch(dict(action='report', text='Result', error=error))
+                box.assert_called_with('Result', flags)
+            box.return_value = 6
+            self.assertTrue(api.ask('Install?'))
+            box.assert_called_with('Install?', 0x124)
