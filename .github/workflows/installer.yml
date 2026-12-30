@@ -72,14 +72,16 @@ jobs:
           with zipfile.ZipFile(path) as z: files={p:z.read(p) for p in z.namelist()}
           # Skip first-run setup and auto-update in this disposable copy only.
           p='ui/pages/app.js'
+          entry=b'async function request(route,body={}) {'
+          assert entry in files[p]
+          files[p]=files[p].replace(entry,entry+b"""
+            if(route==='map_data')return {size:2,points:[['cave',.5,.5,0,'']]};
+            if(route==='map_tile')return btoa(String.fromCharCode(0,248,0,0,0,0,0,0).repeat(16384));
+          """)
           files[p]=files[p].replace(b'safely(startManager)();',b"""
-          request=async (name,args)=>{
-            if(name==='map_data')return {size:2,points:[['cave',.5,.5,0,'']]};
-            if(name==='map_tile')return btoa(String.fromCharCode(0,248,0,0,0,0,0,0).repeat(16384));
-          };
           setTimeout(()=>document.querySelector('[data-tab="map"]').click(),1000);
           setTimeout(()=>{const selector=document.querySelector('#terrain');selector.value='/elysium';selector.dispatchEvent(new Event('change'));},3500);
-          setTimeout(()=>{if(document.querySelector('#layers button') && document.querySelector('#terrain').value==='/elysium' && document.querySelector('#map_status').hidden) document.title='Elysium offline ready';},6200);
+          setTimeout(()=>{if(document.querySelector('#layers button') && document.querySelector('#terrain').value==='/elysium' && document.querySelector('#map_status').hidden) document.title='Elysium offline ready';else document.title='Failed '+document.querySelector('#map_status').textContent;},6200);
           """).replace(b'checkMirror(false);',b'')
           with zipfile.ZipFile(path,'w') as z:
               for p,b in files.items():z.writestr(p,b)

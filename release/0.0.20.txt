@@ -1,2 +1,3 @@
 IMM 0.0.20 · Windows x64
 Send a separate snapshot of queued amounts to the save confirmation.
+Provide offline fixture data before the installed viewer captures its request handler.
