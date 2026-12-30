@@ -9,8 +9,6 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - run: |
-          curl -fsSL https://api.github.com/repos/UE4SS-RE/RE-UE4SS/releases/tags/v4.0.0 | jq -r '.assets[]|[.name,.digest,.size]|@tsv'
-          curl -fsSL https://github.com/UE4SS-RE/RE-UE4SS/releases/download/v4.0.0/UE4SS_v4.0.0.zip -o loader.zip
-          sha256sum loader.zip
-          unzip -Z1 loader.zip | head -30
-          unzip -Z1 loader.zip | grep -iE 'dwmapi|UEHelpers|UE4SS.dll|mods.txt'
+          curl -fsSL https://github.com/UE4SS-RE/RE-UE4SS/releases/download/v4.0.0/zCustomGameConfigs.zip -o config.zip
+          unzip -Z1 config.zip | grep -i icarus || true
+          unzip -Z1 config.zip | head -5
