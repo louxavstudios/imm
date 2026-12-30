@@ -1,1 +1,2 @@
 IMM 0.0.22 · Windows x64
+Version label and installer checks
