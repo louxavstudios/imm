@@ -30,6 +30,8 @@ async function testLayout() {
     await page.goto(pathToFileURL(resolve('ui/pages/index.html')).href);
     await page.waitForSelector('.item');
     assert.equal(await page.locator('nav button').count(),2);
+    assert.equal(await page.locator('#titlebar #filter_toggle').count(),0);
+    assert.equal(await page.locator('#left > .toolbar > #filter_toggle').count(),1);
     for(const width of [1200,850,640]) {
       await page.setViewportSize({width,height:700});
       for(const tab of ['catalog','local']) {
@@ -41,6 +43,22 @@ async function testLayout() {
             box('#refresh').right<=box('#game').left && document.body.scrollWidth<=innerWidth &&
             [...document.querySelectorAll('img')].every(img=>img.complete && img.naturalWidth>0);
         }), 'Panel, controls or thumbnail layout failed at '+width);
+        assert.equal(await page.isVisible('#filter_toggle'),tab==='catalog');
+        if (tab==='catalog') {
+          const before=await page.locator('#items').boundingBox();
+          await page.click('#filter_toggle');
+          assert(await page.evaluate(()=>{
+            const box=selector=>document.querySelector(selector).getBoundingClientRect();
+            const button=box('#filter_toggle'), toolbar=box('#left .toolbar'), popup=box('#filters');
+            return button.right<=toolbar.right && button.bottom<=toolbar.bottom &&
+              popup.top>=button.bottom && popup.top<=button.bottom+8 &&
+              popup.left>=0 && popup.right<=innerWidth && popup.bottom<=innerHeight;
+          }), 'Filter anchor or popup bounds failed at '+width);
+          assert.deepEqual(await page.locator('#items').boundingBox(),before);
+          await page.keyboard.press('Escape');
+          assert(!(await page.isVisible('#filters')));
+          assert(await page.locator('#filter_toggle').evaluate(el=>document.activeElement===el));
+        }
       }
     }
     await page.click('#share');
@@ -101,7 +119,7 @@ async function testLayout() {
     assert(await page.isVisible('#choose'));
     await page.keyboard.press('Escape');
     assert(!(await page.isVisible('#choose')));
-    assert(await page.evaluate(()=>document.querySelectorAll('#titlebar svg path').length===10 &&
+    assert(await page.evaluate(()=>document.querySelectorAll('#titlebar svg path').length===9 &&
       [...document.querySelectorAll('nav button')].every(el=>getComputedStyle(el).borderTopWidth==='0px')));
     await page.evaluate(()=>window.reports.length=0);
     for (const control of ['version','updates','mirror']) {
@@ -109,10 +127,10 @@ async function testLayout() {
       await page.click('#'+control);
     }
     assert.deepEqual(await page.evaluate(()=>window.reports),[
-      'Original IMM\nInstalled version 2.5.2','Original IMM 2.5.2 is up to date.','Louxav IMM 0.0.7 is up to date.'
+      'Original IMM\nInstalled version 2.5.2','Original IMM 2.5.2 is up to date.','Louxav IMM 0.0.8 is up to date.'
     ]);
     assert.deepEqual(errors,[]);
-    console.log('Two-panel UI, fallback artwork, sharing, collapsible multi-sort filters, readme and native reports passed at 1200, 850 and 640 px.');
+    console.log('Two-panel UI, fallback artwork, sharing, list-header collapsible multi-sort filters, readme and native reports passed at 1200, 850 and 640 px.');
   } finally {await browser.close();}
 }
 testLayout().catch(error=>{console.error(error);process.exitCode=1;});

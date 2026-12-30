@@ -157,6 +157,7 @@ function render() {
   if (active==='catalog') items=filterCatalog(items,readFilters(),sorts);
   if (!items.includes(selected)) selected=items[0];
   find('#summary').textContent=items.length;
+  positionFilters();
   list.replaceChildren();
   if (!items.length) element('p',active==='catalog'?'No matching mods.':term?'No matches.':'Your library is empty.',list);
   const rows=document.createDocumentFragment();
@@ -313,6 +314,9 @@ const category_views={};
 function positionFilters() {
   if (!filters_open) return;
   const box=filter_toggle.getBoundingClientRect();
+  const top=box.bottom+6;
+  filter_menu.style.top=top+'px';
+  filter_menu.style.maxHeight=Math.max(0,innerHeight-top-8)+'px';
   filter_menu.style.left=Math.max(8,Math.min(box.right-filter_menu.offsetWidth,innerWidth-filter_menu.offsetWidth-8))+'px';
 }
 function toggleFilters(open) {
@@ -567,7 +571,7 @@ async function checkMirror(manual) {
       }
       if (result.status==='error') throw Error(result.error);
       if (result.status==='current' || result.status==='deferred') {
-        if (manual && result.status==='current') await report('Louxav IMM 0.0.7 is up to date.');
+        if (manual && result.status==='current') await report('Louxav IMM 0.0.8 is up to date.');
         return;
       }
       await new Promise(resolve=>setTimeout(resolve,650));

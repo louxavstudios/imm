@@ -9,7 +9,6 @@
 <div id="drag" aria-hidden="true"></div>
 <label data-icon="search">
 <input id="search" type="search" placeholder="Search mods or authors" aria-label="Search mods or authors"><kbd>/</kbd></label>
-<button id="filter_toggle" data-icon="filter" aria-label="Sort and filter mods" aria-expanded="false" aria-controls="filters" title="Sort and filter mods"></button>
 <button id="refresh" data-icon="refresh" aria-label="Refresh" title="Refresh from IMM"></button>
 <button id="game" data-icon="play" class="primary" title="Launch Icarus" aria-label="Launch Icarus"><span>Launch Icarus</span></button>
 <button id="help" data-icon="help" title="Help and settings" aria-label="Help and settings" aria-expanded="false" aria-controls="menu"></button>
@@ -19,7 +18,7 @@
 <button id="close" data-icon="close" title="Close" aria-label="Close"></button>
 </div></div>
 <div id="menu" hidden>
-<strong>Louxav IMM · 0.0.7</strong>
+<strong>Louxav IMM · 0.0.8</strong>
 <button id="mirror" data-icon="update">Check for app updates</button>
 <a id="releases" data-icon="external" href="https://github.com/louxavstudios/imm/releases/latest" target="_blank" rel="noopener noreferrer">View releases</a>
 <hr><strong>Original IMM</strong>
@@ -29,15 +28,16 @@
 <button id="manager" data-icon="external">Open original IMM</button>
 <button id="packages" data-icon="files">Manage game files</button>
 </div>
-<div id="filters" hidden role="region" aria-label="Sort and filter mods">
-<div class="filter_head"><strong>Sort / Filter</strong><button id="reset_filters">Reset all</button></div>
-<div id="filter_categories"></div>
-</div>
 <main>
 
 <section>
 <div id="left">
 <div class="toolbar"><h1 id="title">Browse Mods</h1><span id="summary"></span>
+<button id="filter_toggle" data-icon="filter" aria-label="Sort and filter mods" aria-expanded="false" aria-controls="filters" title="Sort and filter mods"></button>
+<div id="filters" hidden role="region" aria-label="Sort and filter mods">
+<div class="filter_head"><strong>Sort / Filter</strong><button id="reset_filters">Reset all</button></div>
+<div id="filter_categories"></div>
+</div>
 <button id="share" data-icon="share" hidden title="Import or export a mod configuration">Import / Export</button>
 </div>
 <div id="items"></div>

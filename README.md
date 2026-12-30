@@ -17,7 +17,7 @@ Requires 64-bit Windows and Microsoft Edge WebView2 Runtime. No GitHub account, 
 ## Features
 
 - Browse and search mods with thumbnails, descriptions and readmes.
-- Sort and filter by author, version, compatibility and file format.
+- Sort and filter by author, version, compatibility and file format from the Browse Mods list header.
 - View your extracted mods and manage game packages.
 - Share mod lists with friends using a text file or the clipboard.
 - Launch Icarus directly.

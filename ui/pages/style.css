@@ -73,10 +73,10 @@ summary{cursor:pointer;color:#ddd;padding:10px 0}
 @media(max-width:690px){#titlebar{padding-left:4px;gap:1px}nav button{padding:0 6px}nav svg,label svg{display:none}#controls button{width:26px}#menu{right:12px}#refresh,#help{width:27px}#drag{flex-basis:15px}dl{grid-template-columns:1fr}.item{gap:7px;padding:7px}.item img{width:34px;height:34px}}
 
 img.placeholder{object-fit:cover}
-#filter_toggle{width:34px;height:34px;padding:0;position:relative;flex:none}
+#filter_toggle{margin-left:auto;width:34px;height:34px;padding:0;position:relative;flex:none}
 #filter_toggle[aria-expanded=true],#filter_toggle.has_filters{background:#333;color:white}
 #filter_toggle.has_filters::after{content:'';position:absolute;right:4px;top:4px;width:5px;height:5px;border-radius:50%;background:#ddd}
-#filters{position:fixed;z-index:6;top:49px;width:min(305px,calc(100vw - 16px));max-height:calc(100vh - 62px);overflow:auto;background:#222;border:1px solid #414141;box-shadow:0 12px 36px #0009;border-radius:12px;padding:7px;scrollbar-width:thin;scrollbar-color:#555 transparent;overscroll-behavior:contain}
+#filters{position:fixed;z-index:6;width:min(305px,calc(100vw - 16px));overflow:auto;background:#222;border:1px solid #414141;box-shadow:0 12px 36px #0009;border-radius:12px;padding:7px;scrollbar-width:thin;scrollbar-color:#555 transparent;overscroll-behavior:contain}
 .filter_head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:2px 7px 5px}
 .filter_head strong{font-size:12px;color:#aaa;font-weight:500}
 #reset_filters{font-size:12px;padding:6px 8px}
@@ -99,7 +99,6 @@ img.placeholder{object-fit:cover}
 .filter_tools{display:flex;align-items:center;justify-content:space-between;margin-bottom:4px;min-height:23px}
 .filter_tools small{font-size:11px}
 .filter_tools button{padding:4px 5px;font-size:11px}
-@media(max-width:690px){#filter_toggle{width:27px}}
 dialog{width:min(800px,calc(100vw - 40px));max-height:min(84vh,850px);padding:0;background:#181818;color:#eee;border:1px solid #414141;border-radius:14px;box-shadow:0 20px 80px #0008;overflow:hidden}
 dialog::backdrop{background:#000a}
 dialog[open]{display:flex;flex-direction:column}
