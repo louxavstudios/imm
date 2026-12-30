@@ -18,7 +18,7 @@
 <button id="close" data-icon="close" title="Close" aria-label="Close"></button>
 </div></div>
 <div id="menu" hidden>
-<strong>Louxav IMM · 0.0.17</strong>
+<strong>Louxav IMM · 0.0.18</strong>
 <button id="mirror" data-icon="update" title="Check for app updates">Check for app updates</button>
 <a id="releases" data-icon="external" href="https://github.com/louxavstudios/imm/releases/latest" target="_blank" rel="noopener noreferrer" title="View releases">View releases</a>
 <hr><strong>Original IMM</strong>
@@ -31,7 +31,27 @@
 <div id="zip_menu" hidden><button id="import_zip" title="Import from .zip">Import from .zip</button><button id="export_zip" title="Export to .zip">Export to .zip</button></div>
 <main>
 <div id="atlas" hidden>
-<div class="tool_head"><h1>Map</h1><span>ICARUS</span><a href="https://pindrop.gg/icarus/map" target="_blank" rel="noopener noreferrer">Open PinDrop ↗</a><button id="reload_map" title="Reload the interactive map">Reload</button></div>
+<div class="tool_head"><h1>Map</h1>
+<select id="terrain" aria-label="Choose a map" title="Switch world or outpost">
+<optgroup label="Worlds">
+<option value="">Olympus</option>
+<option value="/styx">Styx</option>
+<option value="/prometheus">Prometheus</option>
+<option value="/elysium">Elysium</option>
+</optgroup>
+<optgroup label="Outposts">
+<option value="/arcwood">Arcwood</option>
+<option value="/iceholm">Iceholm</option>
+<option value="/tecton">Tecton</option>
+<option value="/holdfast">Holdfast</option>
+<option value="/everbark">Everbark</option>
+<option value="/cactus">Cactus</option>
+<option value="/arcticus">Arcticus</option>
+<option value="/frostfall">Frostfall</option>
+<option value="/aquatica-isle">Aquatica Isle</option>
+</optgroup>
+</select>
+<a id="map_link" href="https://pindrop.gg/icarus/map" target="_blank" rel="noopener noreferrer">Open PinDrop ↗</a><button id="reload_map" title="Reload the interactive map">Reload</button></div>
 <div id="map_surface" role="status">Loading PinDrop…</div>
 <div class="field_notes"><strong>Field notes</strong><span id="hint"></span><button id="next_hint" title="Next field note">Next →</button></div>
 </div>

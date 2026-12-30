@@ -63,7 +63,15 @@ async function testLayout() {
     await page.click('[data-tab="map"]');
     assert(await page.isVisible('#map_surface'));
     assert(await page.evaluate(()=>window.bounds.at(-1)[2]>800));
+    const maps=["","/styx","/prometheus","/elysium","/arcwood","/iceholm","/tecton","/holdfast","/everbark","/cactus","/arcticus","/frostfall","/aquatica-isle"];
+    assert.equal(await page.locator('#terrain option').count(),maps.length);
+    for (const [index,path] of maps.entries()) {
+      await page.selectOption('#terrain',{index});
+      assert.equal(await page.evaluate(()=>window.bounds.at(-1)[5]),index);
+      assert.equal(await page.getAttribute('#map_link','href'),'https://pindrop.gg/icarus/map'+path);
+    }
     await page.click('#reload_map');
+    assert(await page.evaluate(()=>window.bounds.some(b=>b[4]===1 && b[5]===12)));
     assert(await page.evaluate(()=>window.bounds.some(b=>b[4]===1)));
     await page.click('[data-tab="catalog"]');
     assert.equal(await page.evaluate(()=>window.bounds.at(-1)[2]),0);
@@ -195,7 +203,7 @@ async function testLayout() {
       await page.click('#'+control);
     }
     assert.deepEqual(await page.evaluate(()=>window.reports),[
-      'Original IMM\nInstalled version 2.5.2','Original IMM 2.5.2 is up to date.','Louxav IMM 0.0.17 is up to date.'
+      'Original IMM\nInstalled version 2.5.2','Original IMM 2.5.2 is up to date.','Louxav IMM 0.0.18 is up to date.'
     ]);
     await page.setViewportSize({width:1200,height:700});
     await page.click('#game');

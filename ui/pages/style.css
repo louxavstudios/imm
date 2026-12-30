@@ -150,3 +150,9 @@ img.placeholder{object-fit:cover}
 #switches small{display:block;color:#aaa;margin-top:5px;font-size:13px}
 #switches button{min-width:70px;border-radius:20px}
 #switches button[aria-checked=true]{background:#f4c653;color:#161616}
+
+#terrain{font:inherit;font-weight:500;background:#292929;color:#f4f4f4;border:1px solid #414141;border-radius:7px;padding:8px 12px;min-width:165px;cursor:pointer;accent-color:#f4c653}
+#terrain:hover{border-color:#777}
+#terrain optgroup{color:#f4c653}
+#terrain option{color:#eee}
+@media(max-width:650px){#atlas .tool_head{gap:8px;padding:10px}#terrain{min-width:130px}}

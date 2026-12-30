@@ -79,6 +79,11 @@ def patch_edk(source):
     std::unique_ptr<webview::webview> atlas;
     RECT mapRect = {};
     bool mapStarting = false;
+    static const char* const mapPaths[] = {"/embed", "/styx", "/prometheus", "/elysium", "/arcwood", "/iceholm", "/tecton", "/holdfast", "/everbark", "/cactus", "/arcticus", "/frostfall", "/aquatica-isle"};
+    int selectedMap = 0;
+    auto navigateMap = [&]() {
+        atlas->navigate(std::string("https://pindrop.gg/icarus/map") + mapPaths[selectedMap]);
+    };
     auto layoutMap = [&]() {
         if (!atlas || !IsWindow(mapHost)) return;
         bool visible = mapRect.right > 0 && mapRect.bottom > 0;
@@ -88,13 +93,16 @@ def patch_edk(source):
         atlas->imm_resize_map(visible);
     };
     w.bind("immMap", [&](std::string req) -> std::string {
-        int x=0, y=0, width=0, height=0, reload=0;
-        if (std::sscanf(req.c_str(), "[%d,%d,%d,%d,%d]", &x,&y,&width,&height,&reload)!=5)
+        int x=0, y=0, width=0, height=0, reload=0, terrain=0;
+        if (std::sscanf(req.c_str(), "[%d,%d,%d,%d,%d,%d]", &x,&y,&width,&height,&reload,&terrain)!=6 ||
+            terrain<0 || terrain>=static_cast<int>(sizeof(mapPaths)/sizeof(mapPaths[0])))
             return "false";
+        const bool changed = selectedMap != terrain;
+        selectedMap = terrain;
         mapRect = RECT{x,y,width,height};
         if (atlas) {
             layoutMap();
-            if (reload) atlas->navigate("https://pindrop.gg/icarus/map/embed");
+            if (changed || reload) navigateMap();
         } else if (!mapStarting && width>0 && height>0) {
             mapStarting=true;
             w.dispatch([&]() {
@@ -109,7 +117,7 @@ def patch_edk(source):
                     if (next->imm_resize_map(true)) {
                         atlas=std::move(next);
                         layoutMap();
-                        atlas->navigate("https://pindrop.gg/icarus/map/embed");
+                        navigateMap();
                     } else {
                         DestroyWindow(mapHost);
                         mapHost=nullptr;

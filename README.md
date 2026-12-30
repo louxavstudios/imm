@@ -37,7 +37,7 @@ The source and release history are public so anyone can inspect them. Developers
 
 ## Map
 
-Open **Map** and complete any PinDrop verification inside the tab. Use **Reload** to retry. Explore PinDrop’s online map, search and marker filters. Look for Eden Station on Elysium or world bosses on Prometheus. [PinDrop](https://pindrop.gg/icarus/map) is a community project using game files. Field notes draw on RocketWerkz’s [Dangerous Horizons](https://store.steampowered.com/app/1648533/), [Great Hunts](https://store.steampowered.com/app/3315290/) and [Week 165 notes](https://store.steampowered.com/news/app/1149460/view/497186173135880617).
+Open **Map** and choose Olympus, Styx, Prometheus, Elysium or one of nine outposts from the dropdown. Complete any PinDrop verification inside the tab. Use **Reload** to retry. Explore PinDrop’s online map, search and marker filters. Look for Eden Station on Elysium or world bosses on Prometheus. [PinDrop](https://pindrop.gg/icarus/map) is a community project using game files. Field notes draw on RocketWerkz’s [Dangerous Horizons](https://store.steampowered.com/app/1648533/), [Great Hunts](https://store.steampowered.com/app/3315290/) and [Week 165 notes](https://store.steampowered.com/news/app/1149460/view/497186173135880617).
 
 ## Cheats (experimental)
 

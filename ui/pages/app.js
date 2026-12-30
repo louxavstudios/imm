@@ -452,6 +452,8 @@ async function openReadme(item) {
 async function openManager() {await request('manager');await report('Original IMM opened. Refresh the library after making changes.');}
 const surface=find('#map_surface');
 window.mapUnavailable=()=>{surface.textContent='Map unavailable. Try Reload or Open PinDrop.';};
+const terrain=find('#terrain');
+const map_base='https://pindrop.gg/icarus/map';
 let map_open=false;
 function layoutMap(reload=false) {
   const visible=active==='map' && find('#menu').hidden;
@@ -460,7 +462,7 @@ function layoutMap(reload=false) {
   if (!window.immMap) return window.mapUnavailable();
   const rect=surface.getBoundingClientRect();
   const bounds=visible?[rect.x,rect.y,rect.width,rect.height].map(n=>Math.round(n*window.devicePixelRatio)):[0,0,0,0];
-  window.immMap(...bounds,Number(reload)).catch(window.mapUnavailable);
+  window.immMap(...bounds,Number(reload),terrain.selectedIndex).catch(window.mapUnavailable);
 }
 new ResizeObserver(()=>layoutMap()).observe(surface);
 window.addEventListener('resize',()=>layoutMap());
@@ -472,7 +474,15 @@ const notes=[
   'Styx · Black wolves roam the Arctic.'
 ];
 let note_index=0;
-find('#hint').textContent=notes[0];
+function selectMap() {
+  find('#map_link').href=map_base+terrain.value;
+  const name=terrain.selectedOptions[0].textContent;
+  note_index=notes.findIndex(note=>note.startsWith(name+' ·'));
+  find('#hint').textContent=notes[note_index]||name+' · Use the map filters to show or hide points of interest.';
+  layoutMap();
+}
+terrain.onchange=selectMap;
+selectMap();
 find('#next_hint').onclick=()=>{note_index=(note_index+1)%notes.length;find('#hint').textContent=notes[note_index];};
 
 const options_game={
@@ -725,7 +735,7 @@ async function checkMirror(manual) {
       }
       if (result.status==='error') throw Error(result.error);
       if (result.status==='current' || result.status==='deferred') {
-        if (manual && result.status==='current') await report('Louxav IMM 0.0.17 is up to date.');
+        if (manual && result.status==='current') await report('Louxav IMM 0.0.18 is up to date.');
         return;
       }
       await new Promise(resolve=>setTimeout(resolve,650));
