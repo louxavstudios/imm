@@ -93,11 +93,12 @@ def install(content):
         if (mod/'Scripts/main.lua').is_file() and (mod/'enabled.txt').is_file():
             script_path=mod/'Scripts/main.lua'
             current=script_path.read_text(encoding='utf8')
-            if '-- IMM items v5' not in current:
+            if '-- IMM items v6' not in current:
                 folder=cheats.channel() if (mod/'user-channel.txt').is_file() else mod
                 directory=folder.as_posix()+'/'
                 template=current.replace(directory,'@DIR@')
-                if hashlib.sha256(template.encode()).hexdigest() not in ('bb03808c529882cc8de5ceda3a849083338b24d15930c2bf19a6d1fd5e965df5',
+                if hashlib.sha256(template.encode()).hexdigest() not in ('9b34f87207f32ce084cc56c5ddf1e4c4a63273f51dd6e1febdb030576c70485e',
+                        'bb03808c529882cc8de5ceda3a849083338b24d15930c2bf19a6d1fd5e965df5',
                         'fc738420336cda90590d660352a182e5808a0c4f2c8fe23c8c461236e2504e28',
                         '9f7563be50344b191e2a4436714d3c8c57270d3e90fe61a2501fb52a317dc4ad',
                         '883bc30ea9e6ba10aeb89a82d0355f7ff93f01db66ef5d428c8b987c40d5171e',
@@ -109,7 +110,7 @@ def install(content):
                     with (mod/('main.lua.'+hashlib.sha256(template.encode()).hexdigest()[:12]+'.bak')).open('xb') as backup:
                         backup.write(script_path.read_bytes())
                     os.replace(updated,script_path)
-                return 'IMM companion updated. Restart Icarus for Give Item and Godmode.'
+                return 'IMM companion updated. Restart Icarus for the Give Item placement fix.'
             return 'The IMM companion is already installed. Restart Icarus if it is not connected.'
         raise ValueError('An incomplete LouxavIMM folder already exists. Check it before setup.')
     with tempfile.TemporaryDirectory() as temp:

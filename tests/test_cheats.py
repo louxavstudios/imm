@@ -32,14 +32,14 @@ class Companion(unittest.TestCase):
             (mod/'enabled.txt').touch()
             self.assertNotIn('@DIR@',(mod/'Scripts/main.lua').read_text(encoding='utf8'))
             status = channel/'status.txt'
-            status.write_text('42 00000 items5')
+            status.write_text('42 00000 items6')
             self.assertEqual(check(toggle='build')['states']['build'],'pending')
             self.assertEqual(check(toggle='wear')['states']['wear'],'pending')
             self.assertEqual((channel/'request.txt').read_text(),'42 10001')
-            status.write_text('42 1000E items5')
+            status.write_text('42 1000E items6')
             self.assertEqual(check()['states']['build'],'on')
             self.assertEqual(check()['states']['wear'],'error')
-            status.write_text('43 00000 items5')
+            status.write_text('43 00000 items6')
             self.assertEqual(set(check()['states'].values()),{'off'})
             with self.assertRaises(ValueError):
                 check(toggle='unexpected')
@@ -63,12 +63,16 @@ class Companion(unittest.TestCase):
                 function pawn.BackpackInventory:FindItemCountByType(kind,option) assert(option==false);return gifts end
                 function pawn.BackpackInventory:AutomaticallyPlaceItem(item,location,a,b)
                     assert(type(location)=="table" and a==false and b==true)
+                    assert(item.ItemStaticData.RowName:ToString()=="Uranium_Rod")
+                    assert(item.ItemDynamicData==nil and item.ItemCustomStats==nil)
+                    assert(item.CustomProperties==nil and item.RuntimeTags==nil)
                     gifts=math.min(12,gifts+1)
                 end
                 function StaticFindObject(path)
                     return {IsValid=pawn.IsValid,CreateItem=function(self,template,controller)
-                        assert(template.ItemStaticData.RowName:ToString()=="Wood")
-                        return {ItemStaticData={RowName={ToString=function() return "Wood" end}}}
+                        assert(template.ItemStaticData.RowName:ToString()=="Uranium_Rod")
+                        return {ItemStaticData={RowName={ToString=function() return "Uranium_Rod" end}},
+                            ItemDynamicData={},ItemCustomStats={},CustomProperties={Stats={}},RuntimeTags={GameplayTags={}}}
                     end}
                 end
                 function pawn:HasAuthority() return true end
@@ -95,7 +99,8 @@ class Companion(unittest.TestCase):
                 tables[1]={IsValid=pawn.IsValid,
                     GetFName=function() return {ToString=function() return "D_ItemTemplate" end} end,
                     FindRow=function(self,key)
-                        if key=="Wood" then return {ItemStaticData={RowName={ToString=function() return "Wood" end}}} end
+                        if key=="Uranium_Rod" then return {ItemStaticData={RowName={ToString=function() return "Uranium_Rod" end}},
+                            ItemDynamicData={},ItemCustomStats={},CustomProperties={Stats={}},RuntimeTags={GameplayTags={}}} end
                     end}
                 function FindAllOf(kind)
                     if kind=="ProcessingComponent" then return {station} end
@@ -122,12 +127,12 @@ class Companion(unittest.TestCase):
             tick()
             status=folder/'status.txt'
             session=status.read_text().split()[0]
-            (folder/'give.txt').write_text(session+' abc Wood 12')
+            (folder/'give.txt').write_text(session+' abc Uranium_Rod 12')
             tick()
             tick()
             self.assertEqual(lua.globals().gifts,12)
             self.assertEqual((folder/'given.txt').read_text(),'abc 12')
-            (folder/'give.txt').write_text(session+' def Wood 2')
+            (folder/'give.txt').write_text(session+' def Uranium_Rod 2')
             tick()
             self.assertEqual((folder/'given.txt').read_text(),'def 0')
             (folder/'give.txt').write_text(session+' aaa Invalid 1')
@@ -141,7 +146,7 @@ class Companion(unittest.TestCase):
                     self.assertEqual(lua.globals().refills[stat],100)
                 self.assertEqual(lua.eval('ore.Count'),3)
                 self.assertEqual(lua.eval('station.ProcessingItem.CraftCount'),0)
-                self.assertEqual(status.read_text(),session+' '+flags+' items5')
+                self.assertEqual(status.read_text(),session+' '+flags+' items6')
                 self.assertEqual(lua.eval('tables[2].item.Count'),count)
 
     def test_setup_integrity(self):

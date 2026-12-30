@@ -91,7 +91,8 @@ def give(root,content,key):
                 'template':'The running game could not load this item template.',
                 'create':'Icarus could not create this item from its template.',
                 'count':'Could not verify the backpack count. Check inventory before retrying.',
-                'place':'Icarus could not place this item in your backpack.'
+                'place':'Icarus could not place this item in your backpack.',
+                'binding':'UE4SS could not prepare the inventory arguments.'
             }.get(result[1],'The companion could not process the request.')
             raise ValueError(f'{catalog[key]} ({key}) — {reason} See UE4SS.log for details.')
     try:
@@ -117,7 +118,7 @@ def control(content, request):
         return offline('UE4SS installation incomplete. Check the game folder for dwmapi.dll.')
     if not (folder/'enabled.txt').is_file() or not (folder/'Scripts/main.lua').is_file():
         return offline('UE4SS detected. Click Setup to install the IMM companion.')
-    if '-- IMM items v5' not in (folder/'Scripts/main.lua').read_text(encoding='utf8'):
+    if '-- IMM items v6' not in (folder/'Scripts/main.lua').read_text(encoding='utf8'):
         return dict(ready=False,installed=False,upgrade=True,message='Update the IMM companion for Give Item and Godmode, then restart Icarus.')
     if (folder/'user-channel.txt').is_file():
         folder = channel()
@@ -126,7 +127,7 @@ def control(content, request):
         if abs(time.time() - status.stat().st_mtime) > 8:
             raise ValueError
         session, flags, *details = status.read_text('ascii').strip().split()
-        if 'items5' not in details:
+        if 'items6' not in details:
             return offline('Restart Icarus to load the updated companion.', installed=True)
         if not re.fullmatch(r'\d+', session) or not re.fullmatch('[01E]{5}', flags):
             raise ValueError
@@ -161,7 +162,7 @@ def control(content, request):
 
 
 LUA = r"""
--- IMM items v5
+-- IMM items v6
 local dir = [==[@DIR@]==]
 local session = tostring(os.time())
 local states = {"0","0","0","0","0"}
@@ -351,7 +352,17 @@ local function give(key,count)
         local before=total(kind)
         giftStage="place"
         local placedLocation={}
-        bag:AutomaticallyPlaceItem(item,placedLocation,false,true)
+        -- UE4SS 4 reads nested Lua arrays at stack index 1. An empty array
+        -- can consume the next out parameter. Keep native arrays/structs
+        -- from the template, omitting empty arrays for default construction.
+        local data={ItemStaticData=kind,ItemOwnerLookupId=item.ItemOwnerLookupId}
+        if #template.ItemDynamicData>0 then data.ItemDynamicData=template.ItemDynamicData end
+        if #template.ItemCustomStats>0 then data.ItemCustomStats=template.ItemCustomStats end
+        if item.DatabaseGUID and tostring(item.DatabaseGUID)~="" then
+            data.DatabaseGUID=item.DatabaseGUID
+        end
+        -- Do not pass a borrowed data-table row as a writable out parameter.
+        bag:AutomaticallyPlaceItem(data,placedLocation,false,true)
         local delta=total(kind)-before
         if delta<=0 then break end
         added=added+delta
@@ -372,7 +383,10 @@ local function processGift()
     if not id or id==lastGift or tonumber(n)<1 or tonumber(n)>999 then return end
     lastGift=id
     local ok,err=pcall(give,key,tonumber(n))
-    if not ok then print("[IMM] "..tostring(err).."\n") end
+    if not ok then
+        print("[IMM] "..key.." "..giftStage.." "..tostring(err).."\n")
+        if tostring(err):find("Out' parameter",1,true) then giftStage="binding" end
+    end
     local reply=io.open(dir.."given.txt","w")
     if reply then reply:write(id.." "..(ok and tostring(err) or giftStage));reply:close() end
 end
@@ -407,7 +421,7 @@ LoopInGameThreadWithDelay(750,function()
         if not ok then batchError=true;print("[IMM] "..tostring(err).."\n") end
     end
     local out=io.open(dir.."status.txt","w")
-    if out then out:write(session.." "..table.concat(states).." items5"..(refillError and " refill_error" or "")..(batchError and " batch_error" or ""));out:close() end
+    if out then out:write(session.." "..table.concat(states).." items6"..(refillError and " refill_error" or "")..(batchError and " batch_error" or ""));out:close() end
     return false
 end)
 """
