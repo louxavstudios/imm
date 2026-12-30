@@ -1,0 +1,29 @@
+name: PinDrop integration check
+on:
+  push:
+    branches: [test/pindrop-frame]
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - run: |
+          npm install --ignore-scripts playwright-core@1.55.0
+          node <<'JS'
+          const {chromium}=require('playwright-core');
+          (async()=>{
+            const b=await chromium.launch({channel:'chrome'});
+            const p=await b.newPage();
+            p.on('response',r=>{if(r.request().resourceType()==='document') console.log(r.status(),r.url(),r.headers()['x-frame-options'],r.headers()['content-security-policy'])});
+            p.on('console',c=>{if(c.type()==='error')console.log(c.text().slice(0,220))});
+            await p.route('http://127.0.0.1:2024/',r=>r.fulfill({contentType:'text/html',body:'<iframe width="1100" height="600" sandbox="allow-scripts allow-same-origin" referrerpolicy="no-referrer" src="https://pindrop.gg/icarus/map/embed"></iframe>'}));
+            for(const url of ['http://127.0.0.1:2024/','https://pindrop.gg/icarus/map/embed','https://pindrop.gg/icarus/map']){
+              await p.goto(url,{waitUntil:'domcontentloaded',timeout:15000}).catch(e=>console.log(e.message));
+              await p.waitForTimeout(3500);
+              for(const f of p.frames())console.log(f.url(),await f.evaluate(()=>[document.body.innerText.slice(0,250),document.querySelectorAll('canvas,.leaflet-tile,img').length]).catch(()=>null))
+            }
+            await b.close()
+          })()
+          JS
