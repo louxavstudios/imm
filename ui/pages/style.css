@@ -109,3 +109,16 @@ img.placeholder{object-fit:cover}
 #zip_menu button{display:flex;width:100%;justify-content:start;font-size:13px}
 @media(max-width:1060px){#game span,kbd{display:none}nav button{padding:0 8px}#controls button{width:32px}}
 @media(max-width:800px){nav svg,label svg{display:none}nav button{padding:0 5px;font-size:12px}#drag{flex-basis:10px}#titlebar{gap:2px;padding-left:4px}#controls button{width:25px}#titlebar label{width:18vw}}
+
+.catalog_row{display:flex;align-items:center;border-radius:7px}
+.catalog_row:has(.item[aria-pressed=true]){background:#303030}
+.catalog_row .item{flex:1;min-width:0;padding-right:4px}
+.star,#favourites{padding:0;width:32px;height:34px;flex:none;color:#a0a0a0}
+.star{margin-right:5px}
+.star svg,#favourites svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:60px;stroke-linejoin:round;transform:translateY(-2px)}
+.star:hover,#favourites:hover{color:white}
+.star[aria-pressed=true],#favourites[aria-pressed=true]{color:#ffce54}
+.star[aria-pressed=true] svg,#favourites[aria-pressed=true] svg{fill:currentColor}
+#favourites{margin-left:auto}
+#filter_toggle{margin-left:0}
+@media(max-width:760px){.toolbar{padding:10px;gap:4px}.toolbar h1{font-size:15px}#summary{padding:3px 5px}}

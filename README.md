@@ -8,15 +8,15 @@ Built with [EDK by Ecxo Interactive](https://github.com/ecxogames/edk).
 
 [Download the latest Windows installer](https://github.com/louxavstudios/imm/releases/latest)
 
-1. Set up the original Icarus Mod Manager first.
-2. Download and run the IMM setup file.
-3. Open IMM. If your installation isn't detected, choose **Help → Locate IMM**.
+1. Install Icarus and run the Louxav IMM installer.
+2. Open IMM. It looks for an existing copy of Jimk72's manager. If needed, approve the automatic download or choose an existing folder.
+3. IMM looks for Icarus in Steam libraries and asks for the game folder if necessary.
 
 Requires 64-bit Windows and Microsoft Edge WebView2 Runtime. No GitHub account, sign-in, or separate programming tools are necessary. The installer is unsigned, so Windows may display a security warning.
 
 ## Managing mods
 
-- **Browse Mods** lets you add a mod to your library or install it straight into Icarus.
+- **Browse Mods** lets you add a mod to your library or install it straight into Icarus. Star mods for later and use the star above the list to see your favourites across all weeks.
 - **Installed Mods** lists the game’s PAK files. You can disable, enable or remove a package without losing the saved mod.
 - **Library** holds your extracted mods. Install one later or remove it from the library without changing the game.
 - **Import / Export** in Library shares the saved mods as a ZIP. Imports keep existing entries with the same folder name.

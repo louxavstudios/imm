@@ -8,7 +8,7 @@
 <nav aria-label="Manager views"></nav>
 <div id="drag" aria-hidden="true"></div>
 <label data-icon="search">
-<input id="search" type="search" placeholder="Search mods or authors" aria-label="Search mods or authors"><kbd>/</kbd></label>
+<input id="search" title="Search by name, author or description ( / )" type="search" placeholder="Search mods or authors" aria-label="Search mods or authors"><kbd>/</kbd></label>
 <button id="refresh" data-icon="refresh" aria-label="Refresh" title="Refresh from IMM"></button>
 <button id="game" data-icon="play" class="primary" title="Launch Icarus" aria-label="Launch Icarus"><span>Launch Icarus</span></button>
 <button id="help" data-icon="help" title="Help and settings" aria-label="Help and settings" aria-expanded="false" aria-controls="menu"></button>
@@ -18,25 +18,26 @@
 <button id="close" data-icon="close" title="Close" aria-label="Close"></button>
 </div></div>
 <div id="menu" hidden>
-<strong>Louxav IMM · 0.0.10</strong>
-<button id="mirror" data-icon="update">Check for app updates</button>
-<a id="releases" data-icon="external" href="https://github.com/louxavstudios/imm/releases/latest" target="_blank" rel="noopener noreferrer">View releases</a>
+<strong>Louxav IMM · 0.0.11</strong>
+<button id="mirror" data-icon="update" title="Check for app updates">Check for app updates</button>
+<a id="releases" data-icon="external" href="https://github.com/louxavstudios/imm/releases/latest" target="_blank" rel="noopener noreferrer" title="View releases">View releases</a>
 <hr><strong>Original IMM</strong>
-<button id="version" data-icon="info">Check installed version</button>
-<button id="choose" data-icon="folder">Locate IMM…</button>
-<button id="updates" data-icon="update">Check original IMM for updates</button>
-<button id="manager" hidden data-icon="external">Open original IMM</button>
-<button id="packages" data-icon="files">Manage game files</button>
+<button id="version" data-icon="info" title="Check installed version">Check installed version</button>
+<button id="choose" data-icon="folder" title="Locate IMM…">Locate IMM…</button>
+<button id="updates" data-icon="update" title="Check original IMM for updates">Check original IMM for updates</button>
+<button id="manager" hidden data-icon="external" title="Open original IMM">Open original IMM</button>
+<button id="packages" data-icon="files" title="Manage game files">Manage game files</button>
 </div>
-<div id="zip_menu" hidden><button id="import_zip">Import from .zip</button><button id="export_zip">Export to .zip</button></div>
+<div id="zip_menu" hidden><button id="import_zip" title="Import from .zip">Import from .zip</button><button id="export_zip" title="Export to .zip">Export to .zip</button></div>
 <main>
 
 <section>
 <div id="left">
 <div class="toolbar"><h1 id="title">Browse Mods</h1><span id="summary"></span>
+<button id="favourites" aria-label="Favourites" aria-pressed="false" title="Show favourites across all compatibility weeks" data-icon="star"></button>
 <button id="filter_toggle" data-icon="filter" aria-label="Sort and filter mods" aria-expanded="false" aria-controls="filters" title="Sort and filter mods"></button>
 <div id="filters" hidden role="region" aria-label="Sort and filter mods">
-<div class="filter_head"><strong>Sort / Filter</strong><button id="reset_filters">Reset all</button></div>
+<div class="filter_head"><strong>Sort / Filter</strong><button id="reset_filters" title="Restore the latest compatibility week and clear other filters">Reset all</button></div>
 <div id="filter_categories"></div>
 </div>
 <button id="share" data-icon="share" hidden aria-expanded="false" aria-controls="zip_menu" title="Import or export the library">Import / Export</button>

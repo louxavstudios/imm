@@ -9,14 +9,14 @@ function parseLibrary(extracted, database, history, read_detail) {
       throw Error('Invalid extracted mod filename.');
     const detail = read_detail(key);
     return {
-      key, image:detail?.art || detail?.imageURL, readme:detail?.readmeURL, localReadme:detail?.localReadme, week:detail?.week, name: entry.displayname || entry.name || key,
+      key, saved_packages:detail?.saved_packages, image:detail?.art || detail?.imageURL, readme:detail?.readmeURL, localReadme:detail?.localReadme, week:detail?.week, name: entry.displayname || entry.name || key,
       author: entry.author || detail?.author || '', version: entry.version || detail?.version || '',
       description: detail?.description || '', missing: !detail,
       files: [...new Set((detail?.Rows || []).map(row => row.CurrentFile).filter(Boolean))]
     };
   });
   const catalog = [];
-  for (const {fields,createTime,updateTime} of database.documents) {
+  for (const {fields,createTime,updateTime,name:document_id} of database.documents) {
     const read = key => fields?.[key]?.stringValue || '';
     const name = read('name');
     if (!name) continue;
@@ -24,13 +24,15 @@ function parseLibrary(extracted, database, history, read_detail) {
     const match = local.find(item => author && item.author.toLowerCase() === author.toLowerCase()
       && item.name.toLowerCase() === name.toLowerCase());
     const formats = fields.files?.mapValue?.fields || {};
-    const item = {name, author, version, description:read('description'), image:read('imageURL'),
+    const item = {name, document_id, author, version, description:read('description'), image:read('imageURL'),
       compatibility:read('compatibility'), local_version:match?.version, createTime, updateTime,
       readme:read('readmeURL'), downloads:Object.fromEntries(['exmodz','exmod','pak','zip']
         .filter(type=>formats[type]?.stringValue).map(type=>[type,formats[type].stringValue]))};
     item.url=item.downloads.exmodz;
     if (match) {
       match.catalog_version=version;
+      match.catalog_item=item;
+      item.library_key=match.key;
       for (const field of ['image','readme','description','compatibility','downloads','createTime','updateTime'])
         match[field] ||= item[field];
       item.image ||= match.image;
@@ -104,3 +106,56 @@ function filterCatalog(items,filters,sorts=[]) {
 }
 
 if (typeof module !== 'undefined') module.exports = {parseLibrary, sharedFiles, compatibilityLabel, choices, latestCompatibility, filterCatalog};
+
+function modId(item) {
+  return item.document_id || JSON.stringify([item.author,item.name]);
+}
+function packageName(value) {
+  return value.replace(/\.disabled$/i,'').toLowerCase();
+}
+function downloadName(url) {
+  try {return decodeURIComponent(new URL(url).pathname.split('/').pop());}
+  catch {return '';}
+}
+function wrongCatalogFile(item) {
+  return item.name.toLowerCase()==='eye colors expanded!' &&
+    Object.values(item.downloads||{}).some(url=>/^more drop ship slots[._]/i.test(downloadName(url)));
+}
+function matchPackages(data) {
+  const local=new Map(), catalog=new Map();
+  function register(map,name,item) {
+    if (!name) return;
+    const key=packageName(name);
+    if (map.has(key) && map.get(key)!==item) map.set(key,null);
+    else map.set(key,item);
+  }
+  for (const item of data.local) {
+    item.installed=null;
+    register(local,item.key+'_P.pak',item);
+    for (const name of item.saved_packages||[]) register(local,name,item);
+  }
+  for (const item of data.catalog) {
+    item.installed=null;
+    if (wrongCatalogFile(item)) continue;
+    register(catalog,downloadName(item.downloads.pak),item);
+    for (const type of ['exmodz','exmod']) {
+      const name=downloadName(item.downloads[type]);
+      if (name) register(catalog,name.replace(/\.exmodz?$/i,'_P.pak'),item);
+    }
+  }
+  return data.packages.map(file=>{
+    const key=packageName(file.name);
+    const saved=local.get(key);
+    const receipt=file.origin;
+    const known=receipt && data.catalog.find(item=>modId(item)===receipt);
+    const mod=saved?saved.catalog_item:known||catalog.get(key);
+    const linked=saved||data.local.find(item=>mod && item.catalog_item===mod);
+    if (linked) linked.installed=file;
+    if (mod) mod.installed=file;
+    const match=linked||mod;
+    return {name:file.name.replace(/\.disabled$/i,''),image:match?.image,package:file,
+      description:key.startsWith('imm_merged_mod')?'Merged game package. Removing it affects all bundled mods.':
+        match?.description||'Installed game package.'};
+  });
+}
+if (typeof module!=='undefined') Object.assign(module.exports,{matchPackages,modId,wrongCatalogFile});

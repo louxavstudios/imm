@@ -1,7 +1,7 @@
 """EDK entry point. No network listener or browser-facing file API."""
 import ctypes
 import json
-from server import updater, library, readme, modfiles
+from server import updater, library, readme, modfiles, setup_imm
 import base64
 import os
 from pathlib import Path
@@ -16,12 +16,12 @@ FEED = 'https://raw.githubusercontent.com/Jimk72/Icarus-Mod-Manager-Beta/main/Be
 
 def locate():
     home = Path.home()
-    candidates = [home / 'OneDrive' / 'Apps' / 'Icarus Mod Manager',
+    candidates = [SETTINGS.parent/'Official IMM', home / 'OneDrive' / 'Apps' / 'Icarus Mod Manager',
                   home / 'Apps' / 'Icarus Mod Manager', home / 'Desktop' / 'Icarus Mod Manager']
     if os.getenv('IMM_HOME'):
         candidates.insert(0, Path(os.environ['IMM_HOME']))
     if SETTINGS.is_file():
-        candidates = [Path(SETTINGS.read_text(encoding='utf8'))]
+        candidates.insert(0,Path(SETTINGS.read_text(encoding='utf8')))
     for folder in candidates:
         if (folder / EXE).is_file():
             return folder
@@ -85,6 +85,7 @@ def snapshot(root):
         if detail:
             details[key] = {field: detail.get(field) for field in ('author', 'version', 'description', 'imageURL', 'readmeURL', 'week')}
             folder = mod_folder(root, key)
+            details[key]['saved_packages'] = [p.name for p in folder.glob('*.pak') if p.is_file()]
             details[key]['localReadme'] = bool(readme.local_file(folder))
             for suffix in ('.png', '.jpg', '.jpeg', '.webp'):
                 icon = folder / (key + suffix)
@@ -95,16 +96,17 @@ def snapshot(root):
             details[key]['Rows'] = [{'CurrentFile': name} for name in
                                     dict.fromkeys(row.get('CurrentFile') for row in detail.get('Rows') or []) if name]
     packages = []
+    origins = preferences().get('origins',{})
     try:
         for file in game_folder(root).iterdir():
             if file.is_file() and not file.is_symlink() and file.name.lower().endswith(('.pak', '.pak.disabled')):
                 info = file.stat()
-                packages.append(dict(name=file.name, disabled=file.name.lower().endswith('.disabled'),
+                packages.append(dict(name=file.name, origin=origins.get(file.name.lower().removesuffix(".disabled")), disabled=file.name.lower().endswith('.disabled'),
                                      size=info.st_size, modified=int(info.st_mtime * 1000)))
     except (OSError, ValueError):
         warnings.append('Game mods folder unavailable')
     history = root / 'LastMergedMods.txt'
-    return dict(extracted=extracted, details=details, packages=packages, warnings=warnings,
+    return dict(favourites=preferences().get("favourites",[]), extracted=extracted, details=details, packages=packages, warnings=warnings,
                 database=read(root / 'mods.json', {'documents': []}),
                 history=read(history, '', True) if history.exists() else '')
 
@@ -140,8 +142,45 @@ def ask(text):
     return message_box(text, 0x124) == 6
 
 
+def preferences():
+    try:
+        return json.loads((SETTINGS.parent/'preferences.json').read_text(encoding='utf8'))
+    except (OSError, ValueError):
+        return {}
+
+
+def save_preferences(info):
+    SETTINGS.parent.mkdir(parents=True,exist_ok=True)
+    path=SETTINGS.parent/'preferences.json'
+    temp=path.with_suffix('.tmp')
+    temp.write_text(json.dumps(info),encoding='utf8')
+    temp.replace(path)
+
+
 def dispatch(request):
     action = request['action']
+    if action == 'favourite':
+        info=preferences()
+        favourites=set(info.get('favourites',[]))
+        (favourites.add if request['on'] else favourites.discard)(request['id'])
+        info['favourites']=sorted(favourites)
+        save_preferences(info)
+        return True
+    if action == 'setup':
+        try:
+            locate()
+            return 'ready'
+        except ValueError:
+            pass
+        if not ask('Download and set up Jimk72’s official Icarus Mod Manager and UnrealPak in your local app folder? Choose No to locate an existing copy.'):
+            return 'ready' if choose() else 'cancelled'
+        content=setup_imm.find_content()
+        if not content:
+            return 'cancelled'
+        modfiles.jobs['setup']=modfiles.executor.submit(setup_imm.install,SETTINGS,content)
+        return 'pending'
+    if action == 'setup_status':
+        return {'done':modfiles.status('setup'),'message':setup_imm.progress}
     if action == 'can_open_manager':
         return bool(ctypes.windll.shell32.IsUserAnAdmin())
     if action == 'report':
@@ -162,7 +201,13 @@ def dispatch(request):
     if action == 'readme_status':
         return readme.status(request['id'])
     if action == 'download_status':
-        return modfiles.status(request['id'])
+        result=modfiles.status(request['id'])
+        if isinstance(result,dict) and 'installed_name' in result:
+            info=preferences()
+            info.setdefault('origins',{})[result['installed_name'].lower()]=result['origin']
+            save_preferences(info)
+            return result['message']
+        return result
     if action == 'choose':
         return choose()
     root = locate()
@@ -200,7 +245,11 @@ def dispatch(request):
         warning = '\n\nThis is the merged package; removing it removes all mods bundled in it from the game.' if name.lower().startswith('imm_merged_mod') else ''
         if not ask('Remove ' + name + ' from the game mods folder?\n\nClose Icarus and original IMM first. The file will be moved to a recovery folder.' + warning):
             return None
-        return modfiles.remove(folder, name, SETTINGS.parent / 'RemovedMods')
+        path=modfiles.remove(folder, name, SETTINGS.parent / 'RemovedMods')
+        info=preferences()
+        info.get('origins',{}).pop(name.lower().removesuffix('.disabled'),None)
+        save_preferences(info)
+        return path
     if action == 'library':
         return snapshot(root)
     if action in ('version', 'updates'):

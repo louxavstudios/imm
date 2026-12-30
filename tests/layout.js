@@ -91,6 +91,12 @@ async function testLayout() {
     await page.click('[data-tab="catalog"]');
     assert(await page.getByText('Add to library',{exact:true}).isVisible());
     const panel_before=await page.locator('#items').boundingBox();
+    await page.locator('.star').first().click();
+    await page.waitForSelector('.star[aria-pressed=true]');
+    await page.click('#favourites');
+    assert.equal(await page.locator('.item').count(),1);
+    await page.click('#favourites');
+    assert.equal(await page.getByText('Add to library',{exact:true}).getAttribute('title'),'Add the mod to your library for later use');
     await page.click('#filter_toggle');
     assert(await page.isVisible('#filters'));
     assert.equal(await page.locator('#filters details[open]').count(),0);
@@ -135,7 +141,9 @@ async function testLayout() {
     await page.keyboard.press('Escape');
     await page.getByRole('button',{name:'Install to game',exact:true}).click();
     await page.waitForFunction(()=>window.reports.some(text=>text.startsWith('Installed mining.pak')));
+    assert(await page.getByText('Remove from game',{exact:true}).isVisible());
     await page.click('[data-tab="local"]');
+    assert(await page.getByText('Remove from game',{exact:true}).isVisible());
     assert.equal(await page.locator('.item').count(),1);
     await page.click('[data-tab="installed"]');
     assert(!(await page.isVisible('#filter_toggle')));
@@ -158,7 +166,7 @@ async function testLayout() {
       await page.click('#'+control);
     }
     assert.deepEqual(await page.evaluate(()=>window.reports),[
-      'Original IMM\nInstalled version 2.5.2','Original IMM 2.5.2 is up to date.','Louxav IMM 0.0.10 is up to date.'
+      'Original IMM\nInstalled version 2.5.2','Original IMM 2.5.2 is up to date.','Louxav IMM 0.0.11 is up to date.'
     ]);
     assert.deepEqual(errors,[]);
     // Exercise the exact modal template and renderer that the EDK builder embeds.

@@ -333,4 +333,4 @@ def perform(root, game, request):
             pending = Path(stage)/'install.part'
             shutil.copyfile(pak,pending)
             pending.rename(dest)
-        return 'Installed '+dest.name+'.'
+        return dict(installed_name=dest.name,origin=request.get('origin'),message='Installed '+dest.name+'.')

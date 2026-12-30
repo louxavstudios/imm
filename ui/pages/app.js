@@ -4,7 +4,14 @@ const tabs = {catalog:'Browse Mods',installed:'Installed Mods',local:'Library'};
 const search = find('#search'), list = find('#items'), panel = find('aside');
 let view='details';
 let data, active = 'catalog', selected, warnings = '';
-let filters_open=false;
+let filters_open=false, favourites_only=false;
+function showFavourites(on) {
+  favourites_only=on;
+  find('#favourites').setAttribute('aria-pressed',String(on));
+  find('#favourites').title=on?'Show the full catalog with your filters':'Show favourites across all compatibility weeks';
+  list.scrollTop=0;
+}
+find('#favourites').onclick=()=>{showFavourites(!favourites_only);render();};
 const filter_values=Object.fromEntries(Object.keys(catalog_fields).map(key=>[key,new Set()]));
 let latest_only=true;
 function element(tag,text,parent) {
@@ -18,8 +25,8 @@ async function request(route,body={}) {
   const response = typeof reply==='string' ? JSON.parse(reply) : reply;
   if (!response || response.error) throw Error(response?.error || 'EDK backend unavailable.');
   if (route!=='library') return response.result;
-  const {extracted,database,history,details,packages,warnings} = response.result;
-  return {...parseLibrary(extracted,database,history,key=>details[key]),packages,warnings};
+  const {extracted,database,history,details,packages,warnings,favourites=[]} = response.result;
+  return {...parseLibrary(extracted,database,history,key=>details[key]),packages,warnings,favourites:new Set(favourites)};
 }
 function safely(action) {
   return async () => {
@@ -50,6 +57,15 @@ function button(parent,label,callback,primary=false) {
     control.replaceChildren(icon('up'));
   }
   if (primary) control.className='primary';
+  control.title=({
+    'Add to library':'Add the mod to your library for later use',
+    'Install to game':"Directly install the mod to your game's mods folder",
+    'Remove from library':'Remove the saved copy and keep any installed package',
+    'Remove from game':'Move the installed package to recovery and keep your library copy',
+    'Readme':'Read the mod instructions in a separate window',
+    'Disable':'Keep this package in the mods folder but prevent it from loading',
+    'Enable':'Load this package the next time you start Icarus'
+  })[label]||label.replace(/ ↗$/,'');
   control.onclick=safely(callback);
   return control;
 }
@@ -130,9 +146,11 @@ function details() {
     return;
   }
   const saved=Boolean(item.key);
-  const available=saved||Object.keys(item.downloads||{}).length>0;
+  const available=saved||(!wrongCatalogFile(item)&&Object.keys(item.downloads||{}).length>0);
   button(row,saved?'Remove from library':'Add to library',()=>modAction(saved?'remove_saved':'save_mod',item)).disabled=!available;
-  button(row,'Install to game',()=>modAction(saved?'install_saved':'install_mod',item),true).disabled=!available;
+  if (item.installed) button(row,'Remove from game',()=>removePackage(item.installed),true);
+  else button(row,'Install to game',()=>modAction(saved?'install_saved':'install_mod',item),true).disabled=!available;
+  if (!saved && wrongCatalogFile(item)) element('p','This catalog entry links to More Drop Ship Slots. Downloads are disabled until the catalog is corrected.',panel);
   if (item.localReadme || githubUrl(item.readme)) button(row,'Readme',()=>openReadme(item));
   element('h3','Description',panel);
   element('p',item.description || 'No description provided by the author.',panel);
@@ -158,20 +176,8 @@ function details() {
     element('p',item.files.join('\n'),box);
   }
 }
-function packageItems() {
-  return data.packages.map(file=>{
-    const name=file.name.replace(/\.disabled$/i,'');
-    const match=data.catalog.find(mod=>{
-      try {return decodeURIComponent(new URL(mod.downloads.pak).pathname.split('/').pop()).toLowerCase()===name.toLowerCase();}
-      catch {return false;}
-    });
-    return {...match,name:match?.name||name,package:file,
-      description:name.toLowerCase().startsWith('imm_merged_mod')?
-        'Merged game package. Use original IMM to remove individual merged mods.':match?.description||'Installed game package.'};
-  });
-}
 function displayedItems() {
-  return active==='installed'?packageItems():active==='local'?data.local.filter(item=>item.key!=='IMM_Merged_Mod'):data.catalog;
+  return active==='installed'?data.installed:active==='local'?data.local.filter(item=>item.key!=='IMM_Merged_Mod'):data.catalog;
 }
 let busy=false;
 async function modAction(action,item={}) {
@@ -181,7 +187,7 @@ async function modAction(action,item={}) {
   busy=true;
   const buttons=[...panel.querySelectorAll('.actions button:not(:disabled)')];
   try {
-    const id=await request(action,{key:item.key,kind,url:item.downloads?.[kind]});
+    const id=await request(action,{key:item.key,kind,url:item.downloads?.[kind],origin:item.key?(item.catalog_item?modId(item.catalog_item):null):modId(item)});
     if (!id) return;
     buttons.forEach(control=>control.disabled=true);
     while (true) {
@@ -207,11 +213,12 @@ function render() {
   if (active!=='local') toggleZip(false);
   find('#title').textContent=tabs[active];
   find('#filter_toggle').hidden=active!=='catalog';
+  find('#favourites').hidden=active!=='catalog';
   if (active!=='catalog') toggleFilters(false);
   if (!data) return;
   const term=search.value.toLowerCase().trim();
   let items=displayedItems().filter(item=>[item.name,item.author,item.description].join(' ').toLowerCase().includes(term));
-  if (active==='catalog') items=filterCatalog(items,readFilters());
+  if (active==='catalog') items=favourites_only?items.filter(item=>data.favourites.has(modId(item))):filterCatalog(items,readFilters());
   if (!items.includes(selected)) selected=items.find(item=>item.package&&item.package.name===selected?.package?.name)||items[0];
   find('#summary').textContent=items.length;
   positionFilters();
@@ -219,7 +226,10 @@ function render() {
   if (!items.length) element('p',active==='catalog'?'No matching mods.':term?'No matches.':active==='installed'?'No installed mods.':'Your library is empty.',list);
   const rows=document.createDocumentFragment();
   for (const item of items) {
-    const entry=element('button','',rows);
+    const wrap=active==='catalog'?element('div','',rows):rows;
+    if (wrap!==rows) wrap.className='catalog_row';
+    const entry=element('button','',wrap);
+    entry.title='View '+item.name;
     entry.className='item';
     entry.setAttribute('aria-pressed',item===selected);
     thumbnail(item,entry,true);
@@ -228,8 +238,28 @@ function render() {
     element('small',meta(item),info);
     if (item.local_version!==undefined && !item.package) element('em',item.local_version===item.version?'In library':'Version differs',entry);
 
+    if (active==='catalog') {
+      const star=element('button','',wrap);
+      star.className='star';
+      star.append(icon('star'));
+      const id=modId(item);
+      const mark=()=>{
+        const on=data.favourites.has(id);
+        star.setAttribute('aria-pressed',String(on));
+        star.title=on?'Remove from favourites':'Add to favourites';
+        star.setAttribute('aria-label',star.title+' · '+item.name);
+      };
+      mark();
+      star.onclick=safely(async()=>{
+        const on=!data.favourites.has(id);
+        await request('favourite',{id,on});
+        if (on) data.favourites.add(id); else data.favourites.delete(id);
+        mark();
+        if (favourites_only) render();
+      });
+    }
     entry.onclick=()=>{
-      list.querySelector('[aria-pressed=true]')?.setAttribute('aria-pressed','false');
+      list.querySelector('.item[aria-pressed=true]')?.setAttribute('aria-pressed','false');
       entry.setAttribute('aria-pressed','true');
       selected=item;
       details();
@@ -271,6 +301,7 @@ async function refresh(manual=false) {
   const previous_warnings=warnings;
   const next=await request('library');
   data=next;
+  data.installed=matchPackages(data);
   warnings=data.warnings.join(' · ');
   populateFilters();
   selected=displayedItems().find(item=>selected?.package?item.package?.name===selected.package.name:!item.package&&item.name===selected?.name&&item.author===selected?.author);
@@ -295,7 +326,7 @@ function toggleFilters(open) {
   filter_toggle.setAttribute('aria-expanded',String(open));
   if (open) {toggleMenu(false);positionFilters();}
 }
-filter_toggle.onclick=()=>toggleFilters(!filters_open);
+filter_toggle.onclick=()=>{if(favourites_only){showFavourites(false);render();}toggleFilters(!filters_open);};
 window.addEventListener('resize',positionFilters);
 
 function readFilters() {
@@ -348,6 +379,7 @@ function buildCategories() {
     const tools=element('div','',content);
     tools.className='filter_tools';
     const clear=element('button','Clear selection',tools);
+    clear.title='Clear selected '+label.toLowerCase()+' filters';
     clear.onclick=()=>{
       if (key==='compatibility') latest_only=false;
       filter_values[key].clear();filtersChanged();
@@ -427,6 +459,7 @@ async function openManager() {await request('manager');await report('Original IM
 for (const [key,label] of Object.entries(tabs)) {
   const tab=element('button','',find('nav'));
   tab.dataset.tab=key;
+  tab.title={catalog:'Discover mods and manage favourites',installed:'Manage packages in the game mods folder',local:'Manage saved mods and share your library'}[key];
   tab.append(icon(key==='installed'?'files':key),label);
   tab.onclick=()=>{active=key;selected=null;search.value='';list.scrollTop=0;render();};
 }
@@ -498,7 +531,30 @@ bindCheck('#updates','updates',result=>result.installed===result.latest
   ? 'Original IMM '+result.installed+' is up to date.'
   : 'Original IMM\nInstalled version '+result.installed+'\nOfficial release '+result.latest+
     '\n\nOpen original IMM to run its updater.');
-safely(refresh)();
+async function startManager() {
+  let status=await request('setup').catch(error=>{
+    panel.textContent='Select your Icarus installation to finish setup.';
+    button(group(),'Retry setup',startManager,true);
+    throw error;
+  });
+  while (status==='pending') {
+    const step=await request('setup_status').catch(error=>{
+      panel.textContent='Setup could not finish.';
+      button(group(),'Retry setup',startManager,true);
+      throw error;
+    });
+    if (step.done) break;
+    panel.textContent=step.message||'Setting up IMM…';
+    await new Promise(resolve=>setTimeout(resolve,400));
+  }
+  if (status==='cancelled') {
+    panel.textContent='Use Help → Locate IMM or retry setup.';
+    button(group(),'Retry setup',startManager,true);
+    return;
+  }
+  await refresh();
+}
+safely(startManager)();
 
 const titlebar = find('#titlebar');
 titlebar.onmousedown = event => {
@@ -540,7 +596,7 @@ async function checkMirror(manual) {
       }
       if (result.status==='error') throw Error(result.error);
       if (result.status==='current' || result.status==='deferred') {
-        if (manual && result.status==='current') await report('Louxav IMM 0.0.10 is up to date.');
+        if (manual && result.status==='current') await report('Louxav IMM 0.0.11 is up to date.');
         return;
       }
       await new Promise(resolve=>setTimeout(resolve,650));

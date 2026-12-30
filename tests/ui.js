@@ -59,3 +59,10 @@ check(filterCatalog(mods,{author:['alice','Ben'],format:['EXMODZ','EXMOD']}).map
 check(filterCatalog(mods,{},[{field:'author',direction:'asc'},{field:'version',direction:'desc'}]).map(x=>x.name).join(',')==='B,A,C,Z','Combined sort priorities');
 check(filterCatalog(mods,{},[{field:'compatibility',direction:'desc'},{field:'version',direction:'desc'}]).map(x=>x.name).join(',')==='B,Z,A,C','Compatibility and version ordering');
 check(!html.includes('id="sort"'),'General sort selector remains');
+
+const {matchPackages,wrongCatalogFile}=require('../ui/pages/model');
+const external={key:'More Drop Ship Slots',name:'More Drop Ship Slots'};
+const wrong={name:'Eye Colors Expanded!',downloads:{pak:'https://github.com/x/y/More%20Drop%20Ship%20Slots_P.pak'}};
+const installed=matchPackages({local:[external],catalog:[wrong],packages:[{name:'More Drop Ship Slots_P.pak.disabled'}]});
+check(wrongCatalogFile(wrong)&&!wrong.installed&&external.installed,'Wrong catalog match');
+check(installed[0].name==='More Drop Ship Slots_P.pak','External filename changed');
