@@ -45,7 +45,7 @@ For solo play only. Back up your saves. Launch Icarus and choose **Cheats → Se
 
 Switches reset on game restart. Reopen the crafting, Workshop or Biolab screen after changing costs. Requirements such as research prerequisites, missions and DLC still apply. Godmode adjusts damage, regeneration and survival consumption. Unlimited Durability adjusts tool wear. Set these before dropping into a prospect. Re-enter to refresh starting stats. These controls are unverified in live gameplay. An **On** status confirms a data edit, not a guarantee against death, resource loss or item wear. Restart the game if a change fails.
 
-For Unlimited Carry, click Update if shown, restart Icarus and enable it before entering a prospect. This adds 1,000,000 capacity.
+Click Update in Cheats if shown and restart Icarus. Enable Unlimited Carry inside a solo prospect to boost your current character’s capacity. Free Build skips furnace recipes and accelerates manual crafting batches of up to 128 items per update.
 
 ### Edit local balances
 

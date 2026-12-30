@@ -22,15 +22,17 @@ def control(content, request):
         return offline('UE4SS installation incomplete. Check the game folder for dwmapi.dll.')
     if not (folder/'enabled.txt').is_file() or not (folder/'Scripts/main.lua').is_file():
         return offline('UE4SS detected. Click Setup to install the IMM companion.')
-    if 'BaseWeightCapacity_+' not in (folder/'Scripts/main.lua').read_text(encoding='utf8'):
-        return dict(ready=False,installed=False,upgrade=True,message='Update the IMM companion for Unlimited Carry, then restart Icarus.')
+    if '-- IMM live carry v2' not in (folder/'Scripts/main.lua').read_text(encoding='utf8'):
+        return dict(ready=False,installed=False,upgrade=True,message='Update the IMM companion for crafting and carry changes, then restart Icarus.')
     if (folder/'user-channel.txt').is_file():
         folder = channel()
     status = folder / 'status.txt'
     try:
         if abs(time.time() - status.stat().st_mtime) > 8:
             raise ValueError
-        session, flags = status.read_text('ascii').strip().split()
+        session, flags, *details = status.read_text('ascii').strip().split()
+        if 'live2' not in details:
+            return offline('Restart Icarus to load the updated companion.', installed=True)
         if not re.fullmatch(r'\d+', session) or not re.fullmatch('[01E]{6}', flags):
             raise ValueError
     except (OSError, ValueError):
@@ -54,12 +56,17 @@ def control(content, request):
     states = {k: 'error' if f=='E' else 'pending' if f!=d else 'on' if f=='1' else 'off'
               for k,f,d in zip(KEYS,flags,desired)}
     message = 'Connected · On confirms a game data change. Reopen crafting or shop screens to refresh costs.'
-    if 'E' in flags:
+    if 'batch_error' in details:
+        message = 'Free crafting is active but batch processing is unavailable. Check UE4SS.log.'
+    if flags[5]=='E':
+        message = 'Carry capacity could not be verified. Enter a solo prospect and toggle Unlimited Carry off and on.'
+    elif 'E' in flags:
         message = 'Some data could not be changed. Check UE4SS.log and restart Icarus to clear partial changes.'
     return dict(ready=True, installed=True, states=states, message=message)
 
 
 LUA = r"""
+-- IMM live carry v2
 local dir = [==[@DIR@]==]
 local session = tostring(os.time())
 local states = {"0","0","0","0","0","0"}
@@ -71,10 +78,30 @@ local function find(name)
     error("Missing "..name)
 end
 
+local function rowName(handle)
+    if type(handle)=="string" then return handle end
+    local name=handle.RowName or handle.Value or handle
+    return type(name)=="string" and name or name:ToString()
+end
+
+local function furnace(name)
+    name=name:lower()
+    return name:find("furnace",1,true) or name:find("smelt",1,true)
+end
+
+local function smelting(row)
+    local excluded=false
+    row.RecipeSets:ForEach(function(_,entry)
+        if furnace(rowName(entry:get())) then excluded=true end
+    end)
+    return excluded
+end
+
 -- Store plain numbers, never pointers to game rows across ticks.
 local function costs(name, fields, scalars, cache, enable)
     local changed = 0
     find(name):ForEachRow(function(id,row)
+        if name=="D_ProcessorRecipes" and smelting(row) then return end
         local function edit(object, field, key)
             local n = object[field]
             if type(n)~="number" then return end
@@ -114,8 +141,69 @@ local function stats(values, cache, enable)
     end
 end
 
+local carryTarget
+local function carry(enable)
+    local key={Value=FName("BaseWeightCapacity_+")}
+    local bonus={[key]=1000000}
+    local function read(component)
+        local ok,value=pcall(function() return component:GetStat(key) end)
+        if not ok then value=component:GetStat(key,true) end
+        assert(type(value)=="number","Missing live capacity")
+        return value
+    end
+    local controller=require("UEHelpers").GetPlayerController()
+    local pawn=controller and controller:IsValid() and controller.Pawn
+    local component=pawn and pawn:IsValid() and pawn.StatContainer
+    if carryTarget and (not enable or not carryTarget:IsValid() or not component or
+            not component:IsValid() or component:GetAddress()~=carryTarget:GetAddress()) then
+        if carryTarget:IsValid() then
+            carryTarget:RemoveStats_BP(bonus)
+            assert(read(carryTarget)<1000000,"Could not remove carry bonus")
+        end
+        carryTarget=nil
+    end
+    if not enable then return end
+    assert(component and component:IsValid(),"Enter a prospect first")
+    if read(component)<1000000 then
+        assert(not carryTarget,"Capacity bonus did not register")
+        component:AddStats_BP(bonus)
+        carryTarget=component
+        if read(component)<1000000 then
+            component:RemoveStats_BP(bonus)
+            carryTarget=nil
+            error("Capacity unchanged")
+        end
+    end
+end
+
+local batchError=false
+local function batches()
+    -- Only advance an active manual queue. Leave item creation and inventory checks to Icarus.
+    local budget=128
+    for _,station in ipairs(FindAllOf("ProcessingComponent") or {}) do
+        if station:IsValid() and station.bProcessorActive then
+            local set=rowName(station:GetRecipeSet())
+            if not furnace(set) and (set=="Character" or set=="Cement_Mixer" or
+                    set=="Mortar_And_Pestle" or set=="Fabricator" or set=="Manufacturer" or
+                    set:find("Bench",1,true) or set:find("Forge",1,true)) then
+                local count=station.ProcessingItem.CraftCount
+                assert(type(count)=="number","Cannot read batch size")
+                while count and count>0 and budget>0 and station.bProcessorActive do
+                    budget=budget-1
+                    station:Process(1)
+                    if not station:IsValid() or not station.bProcessorActive then break end
+                    local remaining=station.ProcessingItem.CraftCount
+                    if not remaining or remaining>=count then break end
+                    count=remaining
+                end
+            end
+        end
+    end
+end
+
 local function change(i, enable, cache)
     if i==1 then
+        batchError=false
         costs("D_ProcessorRecipes",{Inputs="Count",QueryInputs="Count",ResourceInputs="RequiredUnits"},{"RequiredMillijoules"},cache,enable)
     elseif i==2 then
         costs("D_WorkshopItems",{ResearchCost="Amount",ReplicationCost="Amount"},{},cache,enable)
@@ -132,7 +220,7 @@ local function change(i, enable, cache)
     elseif i==5 then
         stats({["BaseItemWear_+%"]=-100,["BaseChanceToNotWearOnUse_%"]=100},cache,enable)
     else
-        stats({["BaseWeightCapacity_+"]=1000000},cache,enable)
+        carry(enable)
     end
 end
 
@@ -174,8 +262,16 @@ LoopInGameThreadWithDelay(750,function()
         local ok,err=pcall(protect,states[4]=="1")
         if not ok then states[4]="E";print("[IMM] "..tostring(err).."\n") end
     end
+    if states[6]=="1" then
+        local ok,err=pcall(carry,true)
+        if not ok then states[6]="E";print("[IMM] "..tostring(err).."\n") end
+    end
+    if states[1]=="1" and not batchError then
+        local ok,err=pcall(batches)
+        if not ok then batchError=true;print("[IMM] "..tostring(err).."\n") end
+    end
     local out=io.open(dir.."status.txt","w")
-    if out then out:write(session.." "..table.concat(states));out:close() end
+    if out then out:write(session.." "..table.concat(states).." live2"..(batchError and " batch_error" or ""));out:close() end
     return false
 end)
 """

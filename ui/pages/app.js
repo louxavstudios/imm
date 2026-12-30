@@ -611,11 +611,11 @@ async function saveWallet(){
 }
 
 const options_game={
-  build:['Free Build','Remove ingredient and resource costs from recipes.'],
+  build:['Free Build','Free batch crafting. Furnaces still consume materials.'],
   workshop:['Free Workshop','Remove research and replication costs.'],
   biolab:['Free Biolab','Remove Biolab currency costs.'],
   god:['Godmode','Block damage and reduce survival drain. Re-enter your prospect for starting stats.'],
-  carry:['Unlimited Carry','Add 1,000,000 to carry capacity. Re-enter your prospect to apply.'],
+  carry:['Unlimited Carry','Add 1,000,000 carry capacity to your current character in a solo prospect.'],
   wear:['Unlimited Durability','Prevent tool wear. Re-enter your prospect for starting stats.']
 };
 const switches={};
@@ -872,7 +872,7 @@ async function checkMirror(manual) {
       }
       if (result.status==='error') throw Error(result.error);
       if (result.status==='current' || result.status==='deferred') {
-        if (manual && result.status==='current') await report('Louxav IMM 0.0.21 is up to date.');
+        if (manual && result.status==='current') await report('Louxav IMM 0.0.22 is up to date.');
         return;
       }
       await new Promise(resolve=>setTimeout(resolve,650));

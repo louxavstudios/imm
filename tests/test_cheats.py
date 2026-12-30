@@ -32,14 +32,14 @@ class Companion(unittest.TestCase):
             (mod/'enabled.txt').touch()
             self.assertNotIn('@DIR@',(mod/'Scripts/main.lua').read_text(encoding='utf8'))
             status = channel/'status.txt'
-            status.write_text('42 000000')
+            status.write_text('42 000000 live2')
             self.assertEqual(check(toggle='build')['states']['build'],'pending')
             self.assertEqual(check(toggle='wear')['states']['wear'],'pending')
             self.assertEqual((channel/'request.txt').read_text(),'42 100010')
-            status.write_text('42 1000E0')
+            status.write_text('42 1000E0 live2')
             self.assertEqual(check()['states']['build'],'on')
             self.assertEqual(check()['states']['wear'],'error')
-            status.write_text('43 000000')
+            status.write_text('43 000000 live2')
             self.assertEqual(set(check()['states'].values()),{'off'})
             with self.assertRaises(ValueError):
                 check(toggle='unexpected')
@@ -58,6 +58,21 @@ class Companion(unittest.TestCase):
                 function LoopInGameThreadWithDelay(ms,fn) tick=fn end
                 function FName(name) return name end
                 local pawn={bCanBeDamaged=true,IsValid=function() return true end,GetAddress=function() return 1 end}
+                capacity=100
+                pawn.StatContainer={IsValid=pawn.IsValid,GetAddress=pawn.GetAddress}
+                function pawn.StatContainer:GetStat(k) return capacity end
+                function pawn.StatContainer:AddStats_BP(map)
+                    for k,v in pairs(map) do assert(k.Value=="BaseWeightCapacity_+");capacity=capacity+v end
+                end
+                function pawn.StatContainer:RemoveStats_BP(map)
+                    for k,v in pairs(map) do capacity=capacity-v end
+                end
+                station={IsValid=pawn.IsValid,bProcessorActive=true,ProcessingItem={CraftCount=100}}
+                function station:GetRecipeSet() return {RowName="Cement_Mixer"} end
+                function station:Process(energy)
+                    assert(energy==1)
+                    self.ProcessingItem.CraftCount=self.ProcessingItem.CraftCount-1
+                end
                 package.preload.UEHelpers=function() return {GetPlayerController=function()
                     return {IsValid=pawn.IsValid,Pawn=pawn}
                 end} end
@@ -67,14 +82,23 @@ class Companion(unittest.TestCase):
                 function stats:Find(k) return {get=function() return self[k.Value] end} end
                 function stats:Remove(k) self[k.Value]=nil end
                 tables={}
-                function FindAllOf() return tables end
+                function FindAllOf(kind)
+                    if kind=="ProcessingComponent" then return {station} end
+                    return tables
+                end
+                local function sets(name)
+                    return {ForEach=function(self,fn) fn(1,{get=function() return {RowName=name} end}) end}
+                end
+                ore={Count=3}
+                local furnace={RecipeSets=sets("Electric_Furnace"),RequiredMillijoules=15000,
+                    Inputs={ForEach=function(self,fn) fn(1,{get=function() return ore end}) end}}
                 for _,name in ipairs({"D_ProcessorRecipes","D_WorkshopItems","D_LivingItemShopItems","D_StaminaActionCosts","D_CharacterStartingStats"}) do
                     local entry={Count=6,Amount=30}
                     local array={ForEach=function(self,fn) fn(1,{get=function() return entry end}) end}
-                    local row={Inputs=array,Cost=array,ResearchCost=array,BeginActionCost=5,StatsGranted=stats}
+                    local row={RecipeSets=sets("Cement_Mixer"),Inputs=array,Cost=array,ResearchCost=array,BeginActionCost=5,StatsGranted=stats}
                     table.insert(tables,{item=entry,IsValid=pawn.IsValid,
                         GetFName=function() return {ToString=function() return name end} end,
-                        ForEachRow=function(self,fn) fn("sample",row) end,
+                        ForEachRow=function(self,fn) fn("sample",row);if name=="D_ProcessorRecipes" then fn("steel",furnace) end end,
                         FindRow=function() return row end})
                 end
             """)
@@ -86,8 +110,11 @@ class Companion(unittest.TestCase):
             for flags,count in [('111111',0),('000000',6)]:
                 (folder/'request.txt').write_text(session+' '+flags)
                 tick()
-                self.assertEqual(lua.eval('tables[1]:FindRow().StatsGranted["BaseWeightCapacity_+"]'),1000000 if count==0 else None)
-                self.assertEqual(status.read_text(),session+' '+flags)
+                tick()
+                self.assertEqual(lua.eval('capacity'),1000100 if count==0 else 100)
+                self.assertEqual(lua.eval('ore.Count'),3)
+                self.assertEqual(lua.eval('station.ProcessingItem.CraftCount'),0)
+                self.assertEqual(status.read_text(),session+' '+flags+' live2')
                 self.assertEqual(lua.eval('tables[1].item.Count'),count)
 
     def test_setup_integrity(self):
