@@ -37,11 +37,11 @@ The source and release history are public so anyone can inspect them. Developers
 
 ## Map
 
-Open **Map** for PinDrop’s online map, search and marker filters. Look for Eden Station on Elysium or world bosses on Prometheus. [PinDrop](https://pindrop.gg/icarus/map) is a community project using game files. Field notes draw on RocketWerkz’s [Dangerous Horizons](https://store.steampowered.com/app/1648533/), [Great Hunts](https://store.steampowered.com/app/3315290/) and [Week 165 notes](https://store.steampowered.com/news/app/1149460/view/497186173135880617).
+Open **Map** and complete any PinDrop verification inside the tab. Use **Reload** to retry. Explore PinDrop’s online map, search and marker filters. Look for Eden Station on Elysium or world bosses on Prometheus. [PinDrop](https://pindrop.gg/icarus/map) is a community project using game files. Field notes draw on RocketWerkz’s [Dangerous Horizons](https://store.steampowered.com/app/1648533/), [Great Hunts](https://store.steampowered.com/app/3315290/) and [Week 165 notes](https://store.steampowered.com/news/app/1149460/view/497186173135880617).
 
 ## Cheats (experimental)
 
-For solo play only. Back up your saves. Install [UE4SS 4](https://github.com/UE4SS-RE/RE-UE4SS/releases) for Icarus, launch the game, open **Cheats** and install the IMM companion. Restart Icarus once. To uninstall, close the game and remove only the `Icarus/Binaries/Win64/ue4ss/Mods/LouxavIMM` folder.
+For solo play only. Back up your saves. Launch Icarus and choose **Cheats → Setup**. IMM downloads and verifies [UE4SS 4.0.0](https://github.com/UE4SS-RE/RE-UE4SS/releases/tag/v4.0.0) if needed and installs the companion. Restart Icarus once. To uninstall, close the game and remove only the `Icarus/Binaries/Win64/ue4ss/Mods/LouxavIMM` folder.
 
 Switches reset on game restart. Reopen the crafting, Workshop or Biolab screen after changing costs. Requirements such as research prerequisites, missions and DLC still apply. Godmode adjusts damage, regeneration and survival consumption. Unlimited Durability adjusts tool wear. Set these before dropping into a prospect. Re-enter to refresh starting stats. These controls are unverified in live gameplay. An **On** status confirms a data edit, not a guarantee against death, resource loss or item wear. Restart the game if a change fails.
 

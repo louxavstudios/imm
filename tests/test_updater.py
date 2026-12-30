@@ -10,9 +10,9 @@ from server import updater
 class UpdateTests(TestCase):
     def setUp(self):
         self.body = b'MZfixture'
-        self.asset = dict(name='IMM-Setup-0.0.16.exe', size=len(self.body),
+        self.asset = dict(name='IMM-Setup-0.0.17.exe', size=len(self.body),
                           digest='sha256:' + hashlib.sha256(self.body).hexdigest())
-        self.info = dict(tag_name='0.0.16', assets=[self.asset])
+        self.info = dict(tag_name='0.0.17', assets=[self.asset])
 
     def check(self):
         with patch.object(updater, 'open_public', return_value=io.BytesIO(json.dumps(self.info).encode())) as fetch:

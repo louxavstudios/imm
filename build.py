@@ -11,7 +11,7 @@ from modal import compile_readme, patch_edk
 ROOT = Path(__file__).resolve().parent
 SDK = ROOT / 'sdk'
 REV = 'c0b09d61cab179feecb1cb166ed3cccb740d5ad0'
-NAME = 'IMM-Setup-0.0.15'
+NAME = 'IMM-Setup-0.0.16'
 subprocess.run(['pwsh', '-NoProfile', '-File', str(ROOT / 'artwork.ps1')], check=True)
 subprocess.run(['pwsh', '-NoProfile', '-File', str(ROOT / 'icon.ps1')], check=True)
 if not SDK.exists():
@@ -40,6 +40,22 @@ shutil.copyfile(ROOT / 'properties.config', SDK / 'properties.config')
 main = SDK / 'engine/main.cpp'
 source = main.read_text(encoding='utf8')
 source = patch_edk(source)
+header = SDK / 'engine/webview.h'
+engine = header.read_text(encoding='utf8')
+marker = '  virtual ~win32_edge_engine() {'
+if 'imm_resize_map' not in engine:
+    if engine.count(marker) != 1:
+        raise RuntimeError('Unexpected EDK WebView2 controller.')
+    engine = engine.replace(marker, """
+  bool imm_resize_map(bool visible) {
+    if (!m_controller || !m_webview) return false;
+    resize_widget();
+    m_controller->put_IsVisible(visible);
+    return true;
+  }
+""" + marker)
+    engine = engine.replace('    embed(m_window, debug, cb);','    if (!embed(m_window, debug, cb)) return;')
+    header.write_text(engine,encoding='utf8')
 main.write_text(source, encoding='utf8')
 reader = SDK / 'ui/modals/readme.html'
 reader.write_text(compile_readme(reader.read_text(encoding='utf8'),
@@ -81,7 +97,7 @@ enable_relaunch(dist / 'installer.iss')
 subprocess.run([build.find_inno_setup(), str(dist / 'installer.iss')], check=True)
 assert (dist / (NAME + '.exe')).read_bytes()[:2] == b'MZ'
 with zipfile.ZipFile(dist / 'Standalone/app.pak') as pak:
-    for name in ('server/__init__.py', 'server/api.py', 'server/updater.py', 'server/library.py', 'server/setup_imm.py', 'server/game.py', 'server/cheats.py', 'server/official_hashes.py', 'server/readme.py', 'server/modfiles.py', 'ui/pages/missing.jpg', 'ui/pages/index.html',
+    for name in ('server/__init__.py', 'server/api.py', 'server/updater.py', 'server/library.py', 'server/setup_imm.py', 'server/game.py', 'server/cheats.py', 'server/loader.py', 'server/official_hashes.py', 'server/readme.py', 'server/modfiles.py', 'ui/pages/missing.jpg', 'ui/pages/index.html',
                  'ui/modals/readme.html', 'ui/modals/properties.config', 'ui/pages/icons.js', 'ui/pages/material-license.txt', 'ui/pages/readme.js', 'ui/pages/model.js', 'ui/pages/app.js', 'ui/pages/style.css'):
         assert pak.read(name), name
     assert b'invokeBridge' in pak.read('ui/pages/app.js')

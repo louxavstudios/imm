@@ -1,0 +1,117 @@
+"""Install the pinned Windows UE4SS distribution and the optional IMM mod."""
+import ctypes as c
+import hashlib
+import io
+import os
+from pathlib import Path
+import shutil
+import tempfile
+import urllib.request
+import uuid
+import zipfile
+from server import cheats
+
+URL = 'https://github.com/UE4SS-RE/RE-UE4SS/releases/download/v4.0.0/UE4SS_v4.0.0.zip'
+DIGEST = '251ad0d1381a241750e036f5918cbf2b5d7ec58ebc608cb2dd09d459d0c81e45'
+
+
+def download(stage):
+    with urllib.request.urlopen(URL, timeout=60) as response:
+        data = response.read(10*1024*1024)
+    if hashlib.sha256(data).hexdigest() != DIGEST:
+        raise ValueError('UE4SS checksum mismatch. Nothing was installed.')
+    with zipfile.ZipFile(io.BytesIO(data)) as archive:
+        archive.extractall(stage)
+
+
+def shell_copy(source, parent):
+    """Ask Explorer to copy a staged item. Only Explorer can request elevation."""
+    ole = c.OleDLL('ole32')
+    shell = c.OleDLL('shell32')
+    ptr = c.c_void_p
+    def guid(value):
+        return c.create_string_buffer(uuid.UUID(value).bytes_le)
+    def call(obj, slot, *args):
+        table = c.cast(obj,c.POINTER(c.POINTER(ptr))).contents
+        method = c.WINFUNCTYPE(c.HRESULT,ptr,*([ptr]*len(args)))(table[slot])
+        method(obj,*args)
+    objects = []
+    ole.CoInitializeEx(None,2)
+    try:
+        operation = ptr()
+        ole.CoCreateInstance(guid('3ad05575-8857-4850-9277-11b85bdb8e09'),None,1,
+                             guid('947aab5f-0a5c-4c13-b4d6-4bf7836fc9f8'),c.byref(operation))
+        objects.append(operation)
+        call(operation,5,0x00040000)  # FOFX_SHOWELEVATIONPROMPT
+        for path in (source,parent):
+            item = ptr()
+            shell.SHCreateItemFromParsingName(str(path),None,
+                guid('43826d1e-e718-42ee-bc55-a1e261c37bfe'),c.byref(item))
+            objects.append(item)
+        call(operation,16,objects[1],objects[2],None,None)
+        call(operation,21)
+        cancelled = c.c_int()
+        call(operation,22,c.byref(cancelled))
+        if cancelled.value:
+            raise ValueError('Setup cancelled.')
+    finally:
+        for obj in reversed(objects):
+            call(obj,2)
+        c.windll.ole32.CoUninitialize()
+
+
+def place(source, parent):
+    target = parent/source.name
+    if os.path.lexists(target):
+        raise ValueError('Setup will not overwrite '+str(target))
+    try:
+        staging = tempfile.TemporaryDirectory(dir=parent)
+    except PermissionError:
+        shell_copy(source,parent)
+    else:
+        with staging as temp:
+            pending = Path(temp)/source.name
+            (shutil.copytree if source.is_dir() else shutil.copyfile)(source,pending)
+            pending.rename(target)
+    if not target.exists():
+        raise ValueError('Windows did not complete the installation.')
+
+
+def install(content):
+    win = content.parent/'Binaries/Win64'
+    if not (win/'Icarus-Win64-Shipping.exe').is_file():
+        raise ValueError('Icarus game executable not found.')
+    loader = win/'ue4ss'
+    proxy = win/'dwmapi.dll'
+    mod = loader/'Mods/LouxavIMM'
+    existing = (loader/'UE4SS.dll').is_file()
+    if existing and (not proxy.is_file() or not (loader/'Mods').is_dir()):
+        raise ValueError('Incomplete or custom UE4SS installation. Check the existing files before setup.')
+    if not existing and any(os.path.lexists(p) for p in (loader,proxy,win/'UE4SS.dll')):
+        raise ValueError('Another loader or partial installation was found. Existing files were preserved.')
+    if mod.exists():
+        if (mod/'Scripts/main.lua').is_file() and (mod/'enabled.txt').is_file():
+            return 'The IMM companion is already installed. Restart Icarus if it is not connected.'
+        raise ValueError('An incomplete LouxavIMM folder already exists. Check it before setup.')
+    with tempfile.TemporaryDirectory() as temp:
+        stage = Path(temp)
+        if not existing:
+            download(stage)
+        companion = stage/'ue4ss/Mods/LouxavIMM'
+        (companion/'Scripts').mkdir(parents=True)
+        channel = cheats.channel()
+        channel.mkdir(parents=True,exist_ok=True)
+        if ']==]' in str(channel):
+            raise ValueError('Unsupported user folder.')
+        script = cheats.LUA.replace('@DIR@',channel.as_posix()+'/')
+        (companion/'Scripts/main.lua').write_text(script,encoding='utf8')
+        (companion/'enabled.txt').touch()
+        (companion/'user-channel.txt').touch()
+        if existing:
+            place(companion,mod.parent)
+        else:
+            place(stage/'ue4ss',win)
+            place(stage/'dwmapi.dll',win)
+        if not all(p.is_file() for p in (proxy,loader/'UE4SS.dll',mod/'Scripts/main.lua',mod/'enabled.txt')):
+            raise ValueError('Setup incomplete. Check the game folder.')
+    return 'Setup complete. Restart Icarus to load the IMM companion.'

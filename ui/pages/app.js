@@ -39,6 +39,7 @@ const menu=find('#menu');
 function toggleMenu(open) {
   if (open) toggleFilters(false);
   menu.hidden=!open;
+  if (active==='map') layoutMap();
   find('#help').setAttribute('aria-expanded',String(open));
 }
 find('#help').onclick=()=>toggleMenu(menu.hidden);
@@ -232,11 +233,8 @@ function render() {
   find('main > section').hidden=active==='map'||active==='cheats';
   find('#atlas').hidden=active!=='map';
   find('#trainer').hidden=active!=='cheats';
-  if (active==='map') {
-    const frame=find('#atlas iframe');
-    if (!frame.hasAttribute('src')) frame.src='https://pindrop.gg/icarus/map/embed';
-    return;
-  }
+  layoutMap();
+  if (active==='map') return;
   if (active==='cheats') {syncCheats();return;}
   if (!data) return;
   const term=search.value.toLowerCase().trim();
@@ -452,6 +450,21 @@ async function openReadme(item) {
   }
 }
 async function openManager() {await request('manager');await report('Original IMM opened. Refresh the library after making changes.');}
+const surface=find('#map_surface');
+window.mapUnavailable=()=>{surface.textContent='Map unavailable. Try Reload or Open PinDrop.';};
+let map_open=false;
+function layoutMap(reload=false) {
+  const visible=active==='map' && find('#menu').hidden;
+  if (!visible && !map_open) return;
+  map_open=visible;
+  if (!window.immMap) return window.mapUnavailable();
+  const rect=surface.getBoundingClientRect();
+  const bounds=visible?[rect.x,rect.y,rect.width,rect.height].map(n=>Math.round(n*window.devicePixelRatio)):[0,0,0,0];
+  window.immMap(...bounds,Number(reload)).catch(window.mapUnavailable);
+}
+new ResizeObserver(()=>layoutMap()).observe(surface);
+window.addEventListener('resize',()=>layoutMap());
+find('#reload_map').onclick=()=>layoutMap(true);
 const notes=[
   'Elysium · Find Eden Station pads for access to the mission hub.',
   'Prometheus · Look for the Hammerhead Slug in the swamps.',
@@ -470,24 +483,23 @@ const options_game={
   wear:['Unlimited Durability','Prevent tool wear. Re-enter your prospect for starting stats.']
 };
 const switches={};
-let checking_cheats=false;
+let checking_cheats=false, installing_loader=false;
 async function syncCheats(change={}) {
-  if (active!=='cheats'||checking_cheats) return;
+  if (active!=='cheats'||checking_cheats||installing_loader) return;
   checking_cheats=true;
-  const status=find('#session'), connect=find('#connect');
+  const status=find('#session');
   let ready=false;
   try {
     const result=await request('cheats',change);
     ready=result.ready;
     status.textContent=result.message;
-    connect.hidden=!result.install;
     for (const [key,control] of Object.entries(switches)) {
       const value=result.states?.[key];
       control.setAttribute('aria-checked',String(value==='on'));
       control.textContent=({on:'On',error:'Unavailable',pending:'Pending'})[value]||'Off';
       control.title=value==='error'?'Game data unavailable. Click to clear and try again.':options_game[key][1];
     }
-  } catch(error) {status.textContent=error.message;connect.hidden=true;}
+  } catch(error) {status.textContent=error.message;}
   finally {
     checking_cheats=false;
     for (const control of Object.values(switches)) control.disabled=!ready||control.textContent==='Pending';
@@ -506,7 +518,27 @@ for (const [key,[name,help]] of Object.entries(options_game)) {
   toggle.onclick=()=>syncCheats({toggle:key});
   switches[key]=toggle;
 }
-find('#connect').onclick=()=>syncCheats({install:true});
+const setup_loader=find('#setup_loader');
+setup_loader.onclick=safely(async()=>{
+  if (installing_loader||busy) return;
+  installing_loader=true;
+  setup_loader.disabled=true;
+  setup_loader.textContent='Setting up…';
+  try {
+    const id=await request('setup_loader');
+    if (!id) return;
+    for (;;) {
+      const message=await request('download_status',{id});
+      if (message) {await report(message);break;}
+      await new Promise(resolve=>setTimeout(resolve,400));
+    }
+  } finally {
+    installing_loader=false;
+    setup_loader.disabled=false;
+    setup_loader.textContent='Setup';
+    syncCheats();
+  }
+});
 setInterval(()=>syncCheats(),1200);
 for (const [key,label] of Object.entries(tabs)) {
   const tab=element('button','',find('nav'));
@@ -693,7 +725,7 @@ async function checkMirror(manual) {
       }
       if (result.status==='error') throw Error(result.error);
       if (result.status==='current' || result.status==='deferred') {
-        if (manual && result.status==='current') await report('Louxav IMM 0.0.15 is up to date.');
+        if (manual && result.status==='current') await report('Louxav IMM 0.0.16 is up to date.');
         return;
       }
       await new Promise(resolve=>setTimeout(resolve,650));

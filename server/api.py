@@ -252,12 +252,23 @@ def dispatch(request):
     if action == 'choose':
         return choose()
     root = locate()
+    if action == 'setup_loader':
+        from server import loader
+        content = game_folder(root).parent.parent
+        if game_control.state(content) != 'running':
+            raise ValueError('Launch Icarus to use')
+        if any(not job.done() for job in modfiles.jobs.values()):
+            raise ValueError('A mod operation is already running.')
+        if not ask('Set up UE4SS 4 and the IMM companion for solo play?\n\n'+str(content.parent/'Binaries/Win64')+'\n\nExisting installations will be preserved. Restart Icarus after setup.'):
+            return None
+        modfiles.jobs['loader'] = modfiles.executor.submit(loader.install,content)
+        return 'loader'
     if action == 'cheats':
         from server import cheats
         content = game_folder(root).parent.parent
         if game_control.state(content) != 'running':
             raise ValueError('Launch Icarus to use')
-        return cheats.control(content, request, ask)
+        return cheats.control(content, request)
     if action in ('game_status','stop_game','game'):
         content=game_folder(root).parent.parent
         if action=='game_status':

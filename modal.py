@@ -71,6 +71,57 @@ def patch_edk(source):
             '        CloseHandle(immModalThread);\n'
             '    }\n'
             '    PyEval_RestoreThread(_pyThreadState);')
+    # PinDrop needs a top-level document for its verification page. The second
+    # controller never receives any of IMM's Python or window bindings.
+    anchor = '    w.bind("invokeBridge",'
+    replace(anchor, r"""
+    HWND mapHost = nullptr;
+    std::unique_ptr<webview::webview> atlas;
+    RECT mapRect = {};
+    bool mapStarting = false;
+    auto layoutMap = [&]() {
+        if (!atlas || !IsWindow(mapHost)) return;
+        bool visible = mapRect.right > 0 && mapRect.bottom > 0;
+        SetWindowPos(mapHost, HWND_TOP, mapRect.left, mapRect.top,
+                     mapRect.right, mapRect.bottom,
+                     SWP_NOACTIVATE | (visible ? SWP_SHOWWINDOW : SWP_HIDEWINDOW));
+        atlas->imm_resize_map(visible);
+    };
+    w.bind("immMap", [&](std::string req) -> std::string {
+        int x=0, y=0, width=0, height=0, reload=0;
+        if (std::sscanf(req.c_str(), "[%d,%d,%d,%d,%d]", &x,&y,&width,&height,&reload)!=5)
+            return "false";
+        mapRect = RECT{x,y,width,height};
+        if (atlas) {
+            layoutMap();
+            if (reload) atlas->navigate("https://pindrop.gg/icarus/map/embed");
+        } else if (!mapStarting && width>0 && height>0) {
+            mapStarting=true;
+            w.dispatch([&]() {
+                // Construct outside the WebMessageReceived callback.
+                mapHost = CreateWindowExW(0,L"STATIC",L"IMM Map",
+                    WS_CHILD | WS_CLIPCHILDREN | WS_CLIPSIBLINGS,
+                    mapRect.left,mapRect.top,mapRect.right,mapRect.bottom,
+                    hwnd,nullptr,GetModuleHandle(nullptr),nullptr);
+                if (mapHost) {
+                    auto next = std::make_unique<webview::webview>(false,&mapHost);
+                    if (next->imm_resize_map(true)) {
+                        atlas=std::move(next);
+                        layoutMap();
+                        atlas->navigate("https://pindrop.gg/icarus/map/embed");
+                    } else {
+                        DestroyWindow(mapHost);
+                        mapHost=nullptr;
+                    }
+                }
+                mapStarting=false;
+                if (!atlas) w.eval("window.mapUnavailable()");
+            });
+        }
+        return "true";
+    });
+""" + anchor)
+    replace('#include <atomic>', '#include <atomic>\n#include <memory>\n#include <cstdio>')
     # Register WebView initialization scripts before the first navigation.
     start = source.index('    if (useSplash) {')
     end = source.index('    // 3. Create the JS', start)

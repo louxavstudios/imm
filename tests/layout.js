@@ -18,6 +18,8 @@ async function testLayout() {
       other.files={mapValue:{fields:{exmodz:{stringValue:'https://github.com/a/b'}}}};
       const library={extracted:{mods:[mod]},database:{documents:[{fields},{fields:other}]},details:{mining:{localReadme:true}},packages:[],warnings:[],history:''};
       const config={mods:[{name:'Better mining',author:'Example',version:'1.0'},{name:'Missing mod',author:'B'}],options:[]};
+      window.bounds=[];
+      window.immMap=async(...args)=>window.bounds.push(args);
       window.game_status='idle';
       window.reports=[];
       window.reader_calls=[];
@@ -58,11 +60,13 @@ async function testLayout() {
     const cheats_tab=page.locator('[data-tab="cheats"]');
     assert(await cheats_tab.isDisabled());
     assert.equal(await cheats_tab.getAttribute('title'),'Launch Icarus to use');
-    await page.route('https://pindrop.gg/**',route=>route.fulfill({body:'Map fixture'}));
     await page.click('[data-tab="map"]');
-    assert(await page.isVisible('#atlas iframe'));
-    assert.equal(await page.getAttribute('#atlas iframe','src'),'https://pindrop.gg/icarus/map/embed');
+    assert(await page.isVisible('#map_surface'));
+    assert(await page.evaluate(()=>window.bounds.at(-1)[2]>800));
+    await page.click('#reload_map');
+    assert(await page.evaluate(()=>window.bounds.some(b=>b[4]===1)));
     await page.click('[data-tab="catalog"]');
+    assert.equal(await page.evaluate(()=>window.bounds.at(-1)[2]),0);
     assert.equal(await page.locator('.item').count(),1);
     assert((await page.locator('.item').first().innerText()).includes('Better mining'));
     assert.equal(await page.locator('#titlebar #filter_toggle').count(),0);
@@ -191,7 +195,7 @@ async function testLayout() {
       await page.click('#'+control);
     }
     assert.deepEqual(await page.evaluate(()=>window.reports),[
-      'Original IMM\nInstalled version 2.5.2','Original IMM 2.5.2 is up to date.','Louxav IMM 0.0.15 is up to date.'
+      'Original IMM\nInstalled version 2.5.2','Original IMM 2.5.2 is up to date.','Louxav IMM 0.0.16 is up to date.'
     ]);
     await page.setViewportSize({width:1200,height:700});
     await page.click('#game');
@@ -201,6 +205,8 @@ async function testLayout() {
     await page.waitForSelector('#game[data-state=running]');
     assert.equal(await page.locator('#game span').innerText(),'Stop Icarus');
     await cheats_tab.click();
+    assert(await page.isVisible('#trainer a + #setup_loader'));
+    assert(await page.evaluate(()=>document.querySelector('#trainer').clientWidth>innerWidth*0.9));
     assert.equal(await page.locator('[role=switch]').count(),5);
     await page.getByRole('switch',{name:'Free Build'}).click();
     await page.waitForSelector('[role=switch][aria-checked=true]');

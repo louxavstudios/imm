@@ -1,7 +1,8 @@
 import tempfile
 import unittest
 from pathlib import Path
-from server import cheats
+from server import cheats, loader as setup
+from unittest.mock import patch
 
 
 class Companion(unittest.TestCase):
@@ -9,20 +10,28 @@ class Companion(unittest.TestCase):
         with tempfile.TemporaryDirectory() as root:
             loader = Path(root)/'Binaries/Win64/ue4ss'
             def check(**args):
-                return cheats.control(Path(root)/'Content', args, lambda _: True)
+                return cheats.control(Path(root)/'Content', args)
             self.assertFalse(check()['install'])
             loader.mkdir(parents=True)
             (loader/'UE4SS.dll').touch()
             self.assertTrue(check()['install'])
-            self.assertFalse(check(install=True)['ready'])
+            (loader/'Mods').mkdir()
+            (loader.parent/'dwmapi.dll').touch()
+            (loader.parent/'Icarus-Win64-Shipping.exe').touch()
+            channel=Path(root)/'session'
+            mock=patch.object(cheats,'channel',return_value=channel)
+            mock.start()
+            self.addCleanup(mock.stop)
+            setup.install(Path(root)/'Content')
+            self.assertFalse(check()['ready'])
             mod = loader/'Mods/LouxavIMM'
             self.assertTrue((mod/'enabled.txt').is_file())
             self.assertNotIn('@DIR@',(mod/'Scripts/main.lua').read_text(encoding='utf8'))
-            status = mod/'status.txt'
+            status = channel/'status.txt'
             status.write_text('42 00000')
             self.assertEqual(check(toggle='build')['states']['build'],'pending')
             self.assertEqual(check(toggle='wear')['states']['wear'],'pending')
-            self.assertEqual((mod/'request.txt').read_text(),'42 10001')
+            self.assertEqual((channel/'request.txt').read_text(),'42 10001')
             status.write_text('42 1000E')
             self.assertEqual(check()['states']['build'],'on')
             self.assertEqual(check()['states']['wear'],'error')
@@ -75,3 +84,28 @@ class Companion(unittest.TestCase):
                 tick()
                 self.assertEqual(status.read_text(),session+' '+flags)
                 self.assertEqual(lua.eval('tables[1].item.Count'),count)
+
+    def test_setup_integrity(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root=Path(temp)
+            win=root/'Binaries/Win64'
+            win.mkdir(parents=True)
+            (win/'Icarus-Win64-Shipping.exe').touch()
+            with patch('urllib.request.urlopen',return_value=setup.io.BytesIO(b'invalid')):
+                with self.assertRaisesRegex(ValueError,'checksum'):
+                    setup.install(root/'Content')
+            self.assertFalse((win/'ue4ss').exists())
+            (win/'dwmapi.dll').write_bytes(b'existing')
+            with self.assertRaisesRegex(ValueError,'preserved'):
+                setup.install(root/'Content')
+            self.assertEqual((win/'dwmapi.dll').read_bytes(),b'existing')
+
+    def test_windows_copy(self):
+        with tempfile.TemporaryDirectory() as temp:
+            parent=Path(temp)
+            target=parent/'target'
+            target.mkdir()
+            source=parent/'sample'
+            source.write_bytes(b'demo')
+            setup.shell_copy(source,target)
+            self.assertEqual((target/'sample').read_bytes(),b'demo')

@@ -1,4 +1,5 @@
 """Optional UE4SS 4 companion. Only exchange fixed flags with the running game."""
+from pathlib import Path
 import os
 import re
 import time
@@ -6,24 +7,21 @@ import time
 KEYS = ('build', 'workshop', 'biolab', 'god', 'wear')
 
 
-def control(content, request, ask):
+def channel():
+    return Path(os.environ.get('LOCALAPPDATA',Path.home()))/'Louxav/IMM/Session'
+
+
+def control(content, request):
     loader = content.parent / 'Binaries/Win64/ue4ss'
     folder = loader / 'Mods/LouxavIMM'
     def offline(message, install=False):
         return dict(ready=False, message=message, install=install)
     if not (loader / 'UE4SS.dll').is_file():
-        return offline('Install UE4SS 4 for Icarus in Icarus/Binaries/Win64, then restart the game and return here.')
+        return offline('Click Setup to install UE4SS 4 and the IMM companion, then restart Icarus.')
     if not folder.exists():
-        prompt = 'Install the optional LouxavIMM Lua mod in the following folder?\n\n' + str(folder)
-        if not request.get('install') or not ask(prompt):
-            return offline('UE4SS detected. Install the companion once to connect IMM to Icarus.', True)
-        if ']==]' in str(folder):
-            raise ValueError('Unsupported game path.')
-        folder.mkdir(parents=True)
-        (folder / 'Scripts').mkdir()
-        script = LUA.replace('@DIR@', folder.as_posix() + '/')
-        (folder / 'Scripts/main.lua').write_text(script, encoding='utf8')
-        (folder / 'enabled.txt').touch()
+        return offline('UE4SS detected. Click Setup to install the IMM companion.', True)
+    if (folder/'user-channel.txt').is_file():
+        folder = channel()
     status = folder / 'status.txt'
     try:
         if abs(time.time() - status.stat().st_mtime) > 8:
