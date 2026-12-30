@@ -32,14 +32,14 @@ class Companion(unittest.TestCase):
             (mod/'enabled.txt').touch()
             self.assertNotIn('@DIR@',(mod/'Scripts/main.lua').read_text(encoding='utf8'))
             status = channel/'status.txt'
-            status.write_text('42 00000 items3')
+            status.write_text('42 00000 items4')
             self.assertEqual(check(toggle='build')['states']['build'],'pending')
             self.assertEqual(check(toggle='wear')['states']['wear'],'pending')
             self.assertEqual((channel/'request.txt').read_text(),'42 10001')
-            status.write_text('42 1000E items3')
+            status.write_text('42 1000E items4')
             self.assertEqual(check()['states']['build'],'on')
             self.assertEqual(check()['states']['wear'],'error')
-            status.write_text('43 00000 items3')
+            status.write_text('43 00000 items4')
             self.assertEqual(set(check()['states'].values()),{'off'})
             with self.assertRaises(ValueError):
                 check(toggle='unexpected')
@@ -59,12 +59,15 @@ class Companion(unittest.TestCase):
                 function FName(name) return name end
                 local pawn={bCanBeDamaged=true,IsValid=function() return true end,GetAddress=function() return 1 end}
                 gifts=0
+                pawn.BackpackInventory={IsValid=pawn.IsValid}
+                function pawn.BackpackInventory:FindItemCountByType(kind) return gifts end
+                function pawn.BackpackInventory:AutomaticallyPlaceItem(item)
+                    gifts=math.min(12,gifts+1)
+                end
                 function StaticFindObject(path)
-                    return {IsValid=pawn.IsValid,Create=function()
-                        return {IsValid=pawn.IsValid,["Handle Execute"]=function(self,row,n)
-                            assert(row.RowName=="Wood" and n==12)
-                            gifts=gifts+1
-                        end}
+                    return {IsValid=pawn.IsValid,CreateItem=function(self,template,controller)
+                        assert(template.RowName=="Wood")
+                        return {ItemStaticData={RowName={ToString=function() return "Wood" end}}}
                     end}
                 end
                 function pawn:HasAuthority() return true end
@@ -116,8 +119,11 @@ class Companion(unittest.TestCase):
             (folder/'give.txt').write_text(session+' abc Wood 12')
             tick()
             tick()
-            self.assertEqual(lua.globals().gifts,1)
-            self.assertEqual((folder/'given.txt').read_text(),'abc ok')
+            self.assertEqual(lua.globals().gifts,12)
+            self.assertEqual((folder/'given.txt').read_text(),'abc 12')
+            (folder/'give.txt').write_text(session+' def Wood 2')
+            tick()
+            self.assertEqual((folder/'given.txt').read_text(),'def 0')
             for flags,count in [('11111',0),('00000',6)]:
                 (folder/'request.txt').write_text(session+' '+flags)
                 tick()
@@ -126,7 +132,7 @@ class Companion(unittest.TestCase):
                     self.assertEqual(lua.globals().refills[stat],100)
                 self.assertEqual(lua.eval('ore.Count'),3)
                 self.assertEqual(lua.eval('station.ProcessingItem.CraftCount'),0)
-                self.assertEqual(status.read_text(),session+' '+flags+' items3')
+                self.assertEqual(status.read_text(),session+' '+flags+' items4')
                 self.assertEqual(lua.eval('tables[1].item.Count'),count)
 
     def test_setup_integrity(self):

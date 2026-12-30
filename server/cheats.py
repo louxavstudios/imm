@@ -78,8 +78,13 @@ def give(root,content,key):
             continue
         if result[:1]==[token] and len(result)==2:
             target.unlink(missing_ok=True)
-            if result[1]=='ok':
-                return 'Request sent. Check your inventory.'
+            if result[1].isdigit():
+                added=int(result[1])
+                if added==amount:
+                    return f'Added {added} × {catalog[key]} to your backpack.'
+                if added:
+                    return f'Added {added} of {amount} × {catalog[key]}. Check available backpack space.'
+                raise ValueError('The backpack count did not increase. Check available slots and the item requirements.')
             raise ValueError('Icarus could not process the request. Enter a solo or locally hosted prospect and check UE4SS.log.')
     try:
         if target.read_text('ascii').startswith(f'{session} {token} '):
@@ -104,7 +109,7 @@ def control(content, request):
         return offline('UE4SS installation incomplete. Check the game folder for dwmapi.dll.')
     if not (folder/'enabled.txt').is_file() or not (folder/'Scripts/main.lua').is_file():
         return offline('UE4SS detected. Click Setup to install the IMM companion.')
-    if '-- IMM items v3' not in (folder/'Scripts/main.lua').read_text(encoding='utf8'):
+    if '-- IMM items v4' not in (folder/'Scripts/main.lua').read_text(encoding='utf8'):
         return dict(ready=False,installed=False,upgrade=True,message='Update the IMM companion for Give Item and Godmode, then restart Icarus.')
     if (folder/'user-channel.txt').is_file():
         folder = channel()
@@ -113,7 +118,7 @@ def control(content, request):
         if abs(time.time() - status.stat().st_mtime) > 8:
             raise ValueError
         session, flags, *details = status.read_text('ascii').strip().split()
-        if 'items3' not in details:
+        if 'items4' not in details:
             return offline('Restart Icarus to load the updated companion.', installed=True)
         if not re.fullmatch(r'\d+', session) or not re.fullmatch('[01E]{5}', flags):
             raise ValueError
@@ -148,7 +153,7 @@ def control(content, request):
 
 
 LUA = r"""
--- IMM items v3
+-- IMM items v4
 local dir = [==[@DIR@]==]
 local session = tostring(os.time())
 local states = {"0","0","0","0","0"}
@@ -302,25 +307,36 @@ local function protect(on)
     end
 end
 
-local function widget(controller,path)
-    local asset="/Game/BP/Tools/CheatFunctions/"..path.."."..path:match("[^/]+$").."_C"
-    local class=StaticFindObject(asset)
-    if not class or not class:IsValid() then class=LoadAsset(asset) end
-    assert(class and class:IsValid(),"Missing "..asset)
-    local library=StaticFindObject("/Script/UMG.Default__WidgetBlueprintLibrary")
-    local result=library:Create(controller,class,controller)
-    assert(result and result:IsValid(),"Cannot create "..asset)
-    return result
-end
-
 local function give(key,count)
     local controller=require("UEHelpers").GetPlayerController()
     assert(controller and controller:IsValid() and controller.Pawn:IsValid() and controller.Pawn:HasAuthority(),"Local host required")
-    local action=widget(controller,"CF_AddItem")
-    local row=widget(controller,"Widgets/AddResourceComboRow")
-    row.RowName=FName(key)
-    action.Number=count
-    action["Handle Execute"](action,row,count)
+    local pawn=controller.Pawn
+    local bag=pawn.BackpackInventory
+    if not bag or not bag:IsValid() then
+        bag=pawn.Inventory:GetInventory({Value=FName("Backpack")})
+    end
+    assert(bag and bag:IsValid(),"No player backpack")
+    local library=StaticFindObject("/Script/Icarus.Default__InventoryItemLibrary")
+    assert(library and library:IsValid(),"Inventory library unavailable")
+    local template={RowName=FName(key),DataTableName=FName("D_ItemTemplate")}
+    local function total(kind)
+        local n=bag:FindItemCountByType(kind)
+        assert(type(n)=="number","No backpack count")
+        return n
+    end
+    local added=0
+    for i=1,count do
+        local item=library:CreateItem(template,controller)
+        local kind=item.ItemStaticData
+        assert(kind and kind.RowName:ToString()~="None","Invalid item template")
+        local before=total(kind)
+        bag:AutomaticallyPlaceItem(item)
+        local delta=total(kind)-before
+        if delta<=0 then break end
+        added=added+delta
+        if added>=count or delta>1 then break end
+    end
+    return added
 end
 
 local lastGift
@@ -337,7 +353,7 @@ local function processGift()
     local ok,err=pcall(give,key,tonumber(n))
     if not ok then print("[IMM] "..tostring(err).."\n") end
     local reply=io.open(dir.."given.txt","w")
-    if reply then reply:write(id..(ok and " ok" or " error"));reply:close() end
+    if reply then reply:write(id.." "..(ok and tostring(err) or "error"));reply:close() end
 end
 
 local last="00000"
@@ -370,7 +386,7 @@ LoopInGameThreadWithDelay(750,function()
         if not ok then batchError=true;print("[IMM] "..tostring(err).."\n") end
     end
     local out=io.open(dir.."status.txt","w")
-    if out then out:write(session.." "..table.concat(states).." items3"..(refillError and " refill_error" or "")..(batchError and " batch_error" or ""));out:close() end
+    if out then out:write(session.." "..table.concat(states).." items4"..(refillError and " refill_error" or "")..(batchError and " batch_error" or ""));out:close() end
     return false
 end)
 """
