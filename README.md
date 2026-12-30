@@ -45,9 +45,11 @@ For solo play only. Back up your saves. Launch Icarus and choose **Cheats → Se
 
 Switches reset on game restart. Reopen the crafting, Workshop or Biolab screen after changing costs. Requirements such as research prerequisites, missions and DLC still apply. Godmode adjusts damage, regeneration and survival consumption. Unlimited Durability adjusts tool wear. Set these before dropping into a prospect. Re-enter to refresh starting stats. These controls are unverified in live gameplay. An **On** status confirms a data edit, not a guarantee against death, resource loss or item wear. Restart the game if a change fails.
 
+For Unlimited Carry, click Update if shown, restart Icarus and enable it before entering a prospect. This adds 1,000,000 capacity.
+
 ### Edit local balances
 
-In Cheats, select your Steam profile and click a balance next to Free Workshop or Free Biolab. Enter saves a pending amount and Escape cancels the edit. The switches can stay off. Leave IMM open, exit Icarus normally and confirm the amounts in Windows. Closing IMM before the game discards pending edits. A copy of Profile.json is kept in the profile’s IMM Backups folder. Steam Cloud can resync saves, so check your balances on the next launch.
+In Cheats, select your Steam profile beside UE4SS. Open Cheat Workshop Currency or Cheat Legendary License and click a balance to edit it. Enter saves a pending amount and Escape cancels the edit. The switches can stay off. Leave IMM open, exit Icarus normally and confirm the amounts in Windows. Closing IMM before the game discards pending edits. A copy of Profile.json is kept in the profile’s IMM Backups folder. Steam Cloud can resync saves, so check your balances on the next launch.
 
 ## FreeBuild conflict
 

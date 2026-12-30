@@ -4,7 +4,7 @@ import os
 import re
 import time
 
-KEYS = ('build', 'workshop', 'biolab', 'god', 'wear')
+KEYS = ('build', 'workshop', 'biolab', 'god', 'wear', 'carry')
 
 
 def channel():
@@ -22,6 +22,8 @@ def control(content, request):
         return offline('UE4SS installation incomplete. Check the game folder for dwmapi.dll.')
     if not (folder/'enabled.txt').is_file() or not (folder/'Scripts/main.lua').is_file():
         return offline('UE4SS detected. Click Setup to install the IMM companion.')
+    if 'BaseWeightCapacity_+' not in (folder/'Scripts/main.lua').read_text(encoding='utf8'):
+        return dict(ready=False,installed=False,upgrade=True,message='Update the IMM companion for Unlimited Carry, then restart Icarus.')
     if (folder/'user-channel.txt').is_file():
         folder = channel()
     status = folder / 'status.txt'
@@ -29,15 +31,15 @@ def control(content, request):
         if abs(time.time() - status.stat().st_mtime) > 8:
             raise ValueError
         session, flags = status.read_text('ascii').strip().split()
-        if not re.fullmatch(r'\d+', session) or not re.fullmatch('[01E]{5}', flags):
+        if not re.fullmatch(r'\d+', session) or not re.fullmatch('[01E]{6}', flags):
             raise ValueError
     except (OSError, ValueError):
         return offline('Waiting for the companion. Restart Icarus after installation and check that UE4SS 4 loaded LouxavIMM.', installed=True)
     path = folder / 'request.txt'
-    desired = '00000'
+    desired = '000000'
     if path.exists():
         raw = path.read_text('ascii').strip()
-        if re.fullmatch(session + ' [01]{5}', raw):
+        if re.fullmatch(session + ' [01]{6}', raw):
             desired = raw.split()[1]
     if 'toggle' in request:
         i = KEYS.index(request['toggle'])
@@ -60,7 +62,7 @@ def control(content, request):
 LUA = r"""
 local dir = [==[@DIR@]==]
 local session = tostring(os.time())
-local states = {"0","0","0","0","0"}
+local states = {"0","0","0","0","0","0"}
 local saved = {}
 local function find(name)
     for _,dt in ipairs(FindAllOf("DataTable") or {}) do
@@ -127,8 +129,10 @@ local function change(i, enable, cache)
             ["BaseFoodConsumptionPerHour_+"]=0,["BaseOxygenConsumedPerStaminaUsed_+%"]=0,
             ["BaseWaterConsumedPerStaminaUsed_+%"]=0},cache,enable)
         costs("D_StaminaActionCosts",{},{"BeginActionCost","EndActionCost","PerSecondCost"},cache,enable)
-    else
+    elseif i==5 then
         stats({["BaseItemWear_+%"]=-100,["BaseChanceToNotWearOnUse_%"]=100},cache,enable)
+    else
+        stats({["BaseWeightCapacity_+"]=1000000},cache,enable)
     end
 end
 
@@ -146,14 +150,14 @@ local function protect(on)
     end
 end
 
-local last="00000"
+local last="000000"
 LoopInGameThreadWithDelay(750,function()
     local f=io.open(dir.."request.txt","r")
     if f then
-        local bits=(f:read("*l") or ""):match("^"..session.." ([01][01][01][01][01])$")
+        local bits=(f:read("*l") or ""):match("^"..session.." ([01][01][01][01][01][01])$")
         f:close()
         if bits then
-            for i=1,5 do
+            for i=1,6 do
                 local want=bits:sub(i,i)
                 if want~=last:sub(i,i) then
                     saved[i]=saved[i] or {}

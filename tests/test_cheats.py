@@ -32,14 +32,14 @@ class Companion(unittest.TestCase):
             (mod/'enabled.txt').touch()
             self.assertNotIn('@DIR@',(mod/'Scripts/main.lua').read_text(encoding='utf8'))
             status = channel/'status.txt'
-            status.write_text('42 00000')
+            status.write_text('42 000000')
             self.assertEqual(check(toggle='build')['states']['build'],'pending')
             self.assertEqual(check(toggle='wear')['states']['wear'],'pending')
-            self.assertEqual((channel/'request.txt').read_text(),'42 10001')
-            status.write_text('42 1000E')
+            self.assertEqual((channel/'request.txt').read_text(),'42 100010')
+            status.write_text('42 1000E0')
             self.assertEqual(check()['states']['build'],'on')
             self.assertEqual(check()['states']['wear'],'error')
-            status.write_text('43 00000')
+            status.write_text('43 000000')
             self.assertEqual(set(check()['states'].values()),{'off'})
             with self.assertRaises(ValueError):
                 check(toggle='unexpected')
@@ -83,9 +83,10 @@ class Companion(unittest.TestCase):
             tick()
             status=folder/'status.txt'
             session=status.read_text().split()[0]
-            for flags,count in [('11111',0),('00000',6)]:
+            for flags,count in [('111111',0),('000000',6)]:
                 (folder/'request.txt').write_text(session+' '+flags)
                 tick()
+                self.assertEqual(lua.eval('tables[1]:FindRow().StatsGranted["BaseWeightCapacity_+"]'),1000000 if count==0 else None)
                 self.assertEqual(status.read_text(),session+' '+flags)
                 self.assertEqual(lua.eval('tables[1].item.Count'),count)
 

@@ -229,6 +229,7 @@ function render() {
   find('#filter_toggle').hidden=active!=='catalog';
   find('#favourites').hidden=active!=='catalog';
   if (active!=='catalog') toggleFilters(false);
+  if(active!=='cheats')closeWalletMenu();
   find('main > section').hidden=active==='map'||active==='cheats';
   find('#atlas').hidden=active!=='map';
   find('#trainer').hidden=active!=='cheats';
@@ -472,6 +473,46 @@ find('#next_hint').onclick=()=>{note_index=(note_index+1)%notes.length;find('#hi
 
 const account=find('#wallet_profile'), wallet_status=find('#wallet_status');
 const balances={}, changes={};
+let open_wallet=null;
+function closeWalletMenu(){
+  if(!open_wallet)return;
+  const {menu,trigger}=open_wallet;
+  open_wallet=null;
+  menu.querySelector('input')?.blur();
+  menu.hidden=true;
+  trigger.setAttribute('aria-expanded','false');
+}
+function walletMenu(trigger){
+  const menu=element('div','',document.body);
+  menu.className='wallet_menu';
+  menu.hidden=true;
+  trigger.setAttribute('aria-expanded','false');
+  trigger.onclick=()=>{
+    const previous=open_wallet;
+    closeWalletMenu();
+    if(previous?.menu===menu)return;
+    open_wallet={menu,trigger};
+    trigger.setAttribute('aria-expanded','true');
+    menu.hidden=false;
+    const rect=trigger.getBoundingClientRect();
+    menu.style.left=Math.max(8,rect.right-menu.offsetWidth)+'px';
+    menu.style.top=Math.max(8,rect.bottom+6+menu.offsetHeight>innerHeight?rect.top-menu.offsetHeight-6:rect.bottom+6)+'px';
+    menu.querySelector('button:enabled')?.focus({preventScroll:true});
+  };
+  return menu;
+}
+const profiles_menu=walletMenu(account);
+document.addEventListener('pointerdown',event=>{
+  if(open_wallet&&!open_wallet.menu.contains(event.target)&&!open_wallet.trigger.contains(event.target))closeWalletMenu();
+});
+document.addEventListener('keydown',event=>{
+  if(open_wallet&&event.key==='Escape'){
+    open_wallet.trigger.focus();
+    closeWalletMenu();
+  }
+});
+window.addEventListener('resize',closeWalletMenu);
+find('#trainer').addEventListener('scroll',closeWalletMenu);
 let wallet_loaded=false, editing_account='', saving=false;
 const currencies={
   workshop:{Credits:'Ren',Exotic1:'Exotics',Exotic_Red:'Stabilized exotics',Biomass:'Legendary biomass',Exotic_Uranium:'Uranium rods'},
@@ -480,6 +521,7 @@ const currencies={
 function updateWallet(){
   const count=Object.keys(changes).length;
   account.disabled=!!count||saving;
+  find('#wallet_bar').hidden=!count;
   find('#wallet_clear').hidden=!count;
   wallet_status.textContent=count?'Keep IMM open. Confirm '+count+' balance '+(count===1?'change':'changes')+' after exiting Icarus.':'Select an amount to edit your local save. Changes apply after exiting Icarus.';
   for(const [key,{button,name}] of Object.entries(balances)){
@@ -489,8 +531,11 @@ function updateWallet(){
 }
 function addWallet(row,group){
   if(!currencies[group])return;
-  const wrap=element('div','',row);
-  wrap.className='wallet';
+  const label=group==='workshop'?'Cheat Workshop Currency':'Cheat Legendary License';
+  const trigger=element('button',label,row);
+  trigger.className='wallet_trigger';
+  trigger.title=label;
+  const wrap=walletMenu(trigger);
   for(const [key,name] of Object.entries(currencies[group])){
     const button=element('button',name,wrap);
     button.className='balance';
@@ -534,16 +579,26 @@ async function loadWallet(id=''){
   for(const entry of Object.values(balances))entry.button.disabled=true;
   try{
     const result=await request('balances',{account:id});
-    account.replaceChildren();
-    for(const value of result.accounts)element('option','Steam · '+value,account).value=value;
-    account.value=editing_account=result.account;
+    profiles_menu.replaceChildren();
+    editing_account=result.account;
+    for(const value of result.accounts){
+      const name=result.names?.[value]||'Steam •••• '+value.slice(-4);
+      const item=element('button',name,profiles_menu);
+      item.title=value;
+      item.onclick=()=>{closeWalletMenu();loadWallet(value);};
+      if(value===editing_account){
+        item.setAttribute('aria-current','true');
+        account.textContent=name+' ▾';
+        account.title=value;
+      }
+    }
     for(const [key,entry] of Object.entries(balances)){
       entry.value=result.values[key];entry.button.disabled=false;
     }
     updateWallet();
-  }catch(error){wallet_status.textContent=error.message;wallet_loaded=false;}
+  }catch(error){find("#wallet_bar").hidden=false;account.disabled=!profiles_menu.childElementCount;wallet_status.textContent=error.message;wallet_loaded=false;}
 }
-account.onchange=()=>loadWallet(account.value);
+
 async function saveWallet(){
   if(saving||!Object.keys(changes).length)return;
   saving=true;
@@ -560,6 +615,7 @@ const options_game={
   workshop:['Free Workshop','Remove research and replication costs.'],
   biolab:['Free Biolab','Remove Biolab currency costs.'],
   god:['Godmode','Block damage and reduce survival drain. Re-enter your prospect for starting stats.'],
+  carry:['Unlimited Carry','Add 1,000,000 to carry capacity. Re-enter your prospect to apply.'],
   wear:['Unlimited Durability','Prevent tool wear. Re-enter your prospect for starting stats.']
 };
 const switches={};
@@ -572,7 +628,7 @@ async function syncCheats(change={}) {
   try {
     const result=await request('cheats',change);
     ready=result.ready;
-    if (!installing_loader) showSetupState(result.installed);
+    if (!installing_loader) showSetupState(result.installed,result.upgrade);
     status.textContent=result.message;
     for (const [key,control] of Object.entries(switches)) {
       const value=result.states?.[key];
@@ -601,10 +657,10 @@ for (const [key,[name,help]] of Object.entries(options_game)) {
   switches[key]=toggle;
 }
 const setup_loader=find('#setup_loader');
-function showSetupState(installed) {
+function showSetupState(installed,upgrade=false) {
   setup_loader.disabled=Boolean(installed);
-  setup_loader.textContent=installed?'Active':'Setup';
-  setup_loader.title=installed?'UE4SS and the IMM companion are installed':'Install UE4SS 4 and the IMM companion';
+  setup_loader.textContent=installed?'Active':upgrade?'Update':'Setup';
+  setup_loader.title=installed?'UE4SS and the IMM companion are installed':upgrade?'Update the IMM companion and restart Icarus':'Install UE4SS 4 and the IMM companion';
 }
 setup_loader.onclick=safely(async()=>{
   if (installing_loader||busy) return;
@@ -816,7 +872,7 @@ async function checkMirror(manual) {
       }
       if (result.status==='error') throw Error(result.error);
       if (result.status==='current' || result.status==='deferred') {
-        if (manual && result.status==='current') await report('Louxav IMM 0.0.20 is up to date.');
+        if (manual && result.status==='current') await report('Louxav IMM 0.0.21 is up to date.');
         return;
       }
       await new Promise(resolve=>setTimeout(resolve,650));

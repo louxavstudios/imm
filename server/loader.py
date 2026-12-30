@@ -91,6 +91,21 @@ def install(content):
         raise ValueError('Another loader or partial installation was found. Existing files were preserved.')
     if mod.exists():
         if (mod/'Scripts/main.lua').is_file() and (mod/'enabled.txt').is_file():
+            script_path=mod/'Scripts/main.lua'
+            current=script_path.read_text(encoding='utf8')
+            if 'BaseWeightCapacity_+' not in current:
+                folder=cheats.channel() if (mod/'user-channel.txt').is_file() else mod
+                directory=folder.as_posix()+'/'
+                template=current.replace(directory,'@DIR@')
+                if hashlib.sha256(template.encode()).hexdigest()!='9e79e558f36ed559b867773bcd7a1a88e3f22e1e64531642099a26aa887ab9af':
+                    raise ValueError('Custom companion detected. Back up and remove LouxavIMM before running Setup.')
+                with tempfile.TemporaryDirectory(dir=mod) as temp:
+                    updated=Path(temp)/'main.lua'
+                    updated.write_text(cheats.LUA.replace('@DIR@',directory),encoding='utf8')
+                    with (mod/'main.lua.previous').open('xb') as backup:
+                        backup.write(script_path.read_bytes())
+                    os.replace(updated,script_path)
+                return 'IMM companion updated. Restart Icarus for Unlimited Carry.'
             return 'The IMM companion is already installed. Restart Icarus if it is not connected.'
         raise ValueError('An incomplete LouxavIMM folder already exists. Check it before setup.')
     with tempfile.TemporaryDirectory() as temp:

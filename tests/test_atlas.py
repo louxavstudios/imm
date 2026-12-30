@@ -6,6 +6,14 @@ from server import atlas, balances
 
 
 class AtlasTests(unittest.TestCase):
+    def test_steam_names(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path=Path(tmp)/'loginusers.vdf'
+            account='12345678901234567'
+            path.write_text(f'"{account}"\n{{\n"PersonaName" "Pilot"\n}}')
+            self.assertEqual(balances.steam_names([account],path),{account:'Pilot'})
+            self.assertEqual(balances.steam_names([],path),{})
+
     def test_categories(self):
         self.assertEqual(len(atlas.WORLDS),13)
         self.assertEqual(atlas.classify('BP_QuestMarker_C','WB_LavaHunter'),'boss')

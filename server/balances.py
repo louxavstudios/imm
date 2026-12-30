@@ -11,6 +11,36 @@ FUNDS = {'Credits':'Ren','Exotic1':'Exotics','Exotic_Red':'Stabilized exotics',
          'Biomass':'Legendary biomass','Exotic_Uranium':'Uranium rods','Licence':'Legendary license'}
 
 
+def steam_names(accounts, path=None):
+    if path is None:
+        if os.name != "nt":
+            return {}
+        import winreg
+        try:
+            with winreg.OpenKey(winreg.HKEY_CURRENT_USER,r'Software\Valve\Steam') as key:
+                root=Path(winreg.QueryValueEx(key,'SteamPath')[0])
+        except OSError:
+            root=Path(os.environ.get('ProgramFiles(x86)',r'C:\Program Files (x86)'))/'Steam'
+        path=root/'config/loginusers.vdf'
+    try:
+        text=path.read_text(encoding='utf-8-sig',errors='replace')
+    except OSError:
+        return {}
+    names={}
+    active=None
+    for line in text.splitlines():
+        header=re.fullmatch(r'\s*"(\d{17})"\s*',line)
+        if header:
+            active=header[1]
+        elif line.strip()=='}':
+            active=None
+        elif active in accounts:
+            entry=re.fullmatch(r'\s*"PersonaName"\s+"((?:\\.|[^"\\])*)"\s*',line,re.I)
+            if entry and entry[1].strip():
+                names[active]=re.sub(r'\\(["\\])',r'\1',entry[1].strip())
+    return names
+
+
 def profiles(base):
     if not base.exists():
         return []
@@ -81,4 +111,4 @@ def dispatch(request,content,ask):
         return apply(base,request['account'],request['changes'],ask,
                      lambda: game.state(content)=='idle' and not game.any_running())
     _,_,_,rows=read(base,account)
-    return dict(accounts=accounts,account=account,values={k:rows.get(k.lower(),{}).get('Count',0) for k in FUNDS})
+    return dict(accounts=accounts,names=steam_names(accounts),account=account,values={k:rows.get(k.lower(),{}).get('Count',0) for k in FUNDS})

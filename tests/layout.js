@@ -33,7 +33,7 @@ async function testLayout() {
           return {result:{size:2,token:'fixture',points:[['cave',.5,.5,12,'']]}};
         }
         if(req.action==='map_tile')return {result:window.tile};
-        if(req.action==='balances') return {result:{accounts:['123'],account:'123',values:{Credits:5,Exotic1:3,Exotic_Red:2,Biomass:4,Exotic_Uranium:8,Licence:1}}};
+        if(req.action==='balances') return {result:{accounts:['123'],names:{'123':'Pilot'},account:'123',values:{Credits:5,Exotic1:3,Exotic_Red:2,Biomass:4,Exotic_Uranium:8,Licence:1}}};
         if(req.action==='save_balances'){window.saved_wallet=req;return {result:'Saved'};}
         if (req.action==='cheats') {
           if (window.loader_missing) return {result:{ready:false,installed:false,message:'Setup needed'}};
@@ -215,7 +215,7 @@ async function testLayout() {
       await page.click('#'+control);
     }
     assert.deepEqual(await page.evaluate(()=>window.reports),[
-      'Original IMM\nInstalled version 2.5.2','Original IMM 2.5.2 is up to date.','Louxav IMM 0.0.20 is up to date.'
+      'Original IMM\nInstalled version 2.5.2','Original IMM 2.5.2 is up to date.','Louxav IMM 0.0.21 is up to date.'
     ]);
     await page.setViewportSize({width:1200,height:700});
     await page.click('#game');
@@ -238,9 +238,15 @@ async function testLayout() {
     await page.evaluate(()=>window.loader_missing=false);
     await page.waitForSelector('#setup_loader:disabled');
     assert(await page.evaluate(()=>document.querySelector('#trainer').clientWidth>innerWidth*0.9));
-    assert.equal(await page.locator('[role=switch]').count(),5);
+    assert.equal(await page.locator('[role=switch]').count(),6);
     assert.equal(await page.locator('.balance').count(),6);
-    await page.locator('.balance').first().click();
+    await page.click('#wallet_profile');
+    assert.equal(await page.getByText('Pilot',{exact:true}).getAttribute('title'),'123');
+    await page.getByText('Cheat Legendary License').click();
+    assert.equal(await page.locator('.balance:visible').count(),1);
+    await page.getByText('Cheat Workshop Currency').click();
+    assert.equal(await page.locator('.balance:visible').count(),5);
+    await page.locator('.balance:visible').first().click();
     await page.fill('.amount','240');
     await page.press('.amount','Enter');
     assert.equal(await page.locator('.queued').count(),1);
