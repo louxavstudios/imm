@@ -1,4 +1,4 @@
-name: Verify UE4SS distribution
+name: Check installed Map tab
 on:
   push:
     branches: [test/pindrop-frame]
@@ -6,9 +6,50 @@ permissions:
   contents: read
 jobs:
   check:
-    runs-on: ubuntu-latest
+    runs-on: windows-2022
+    timeout-minutes: 6
     steps:
-      - run: |
-          curl -fsSL https://github.com/UE4SS-RE/RE-UE4SS/releases/download/v4.0.0/zCustomGameConfigs.zip -o config.zip
-          unzip -Z1 config.zip | grep -i icarus || true
-          unzip -Z1 config.zip | head -5
+      - shell: pwsh
+        run: |
+          npm install --ignore-scripts playwright-core@1.55.0
+          $url = 'https://github.com/louxavstudios/imm/releases/download/0.0.16'
+          curl.exe --retry 8 --retry-all-errors --retry-delay 10 -fsSL "$url/IMM-Setup-0.0.16.exe" -o IMM-Setup-0.0.16.exe
+          $hash=(Invoke-RestMethod "$url/SHA256SUMS.txt").Split(' ')[0]
+          if ((Get-FileHash IMM-Setup-0.0.16.exe).Hash -ne $hash) { throw "checksum mismatch" }
+          $dest=Join-Path $env:RUNNER_TEMP "MapTest"
+          Start-Process .\IMM-Setup-0.0.16.exe -ArgumentList "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /DIR=`"$dest`"" -Wait -WindowStyle Hidden
+          $env:DEST=$dest
+          @'
+          import os, zipfile, pathlib
+          path=pathlib.Path(os.environ['DEST'])/'app.pak'
+          with zipfile.ZipFile(path) as z: files={p:z.read(p) for p in z.namelist()}
+          # Skip first-run setup and auto-update in this disposable copy only.
+          p='ui/pages/app.js'
+          files[p]=files[p].replace(b'safely(startManager)();',b'').replace(b'checkMirror(false);',b'')
+          with zipfile.ZipFile(path,'w') as z:
+              for p,b in files.items():z.writestr(p,b)
+          '@ | python -
+          $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS='--remote-debugging-port=9222'
+          $proc=Start-Process "$dest\IMM.exe" -PassThru -WindowStyle Hidden
+          Start-Sleep 6
+          @'
+          const {chromium}=require('playwright-core');
+          (async()=>{
+            const b=await chromium.connectOverCDP('http://127.0.0.1:9222');
+            const pages=()=>b.contexts().flatMap(c=>c.pages());
+            console.log('Host',pages().map(p=>p.url().slice(0,90)));
+            const p=pages()[0];
+            await p.click('[data-tab="map"]',{timeout:8000});
+            await p.waitForTimeout(9000);
+            for(const page of pages()) console.log('View', page.url().slice(0,90),await page.evaluate(()=>[innerWidth,innerHeight,typeof window.invokeBridge,document.body.innerText.slice(0,130)]));
+            const map=pages().find(p=>p.url().startsWith('https://pindrop.gg/'));
+            if(!map || !await map.evaluate(()=>innerWidth>500 && innerHeight>200 && !window.invokeBridge)) throw Error('Native map missing or not isolated');
+            await p.click('[data-tab="catalog"]');
+            await p.click('[data-tab="map"]');
+            console.log('Native Map passed');
+            await b.close();
+          })().catch(e=>{console.error(e);process.exit(1)})
+          '@ | node
+          $code=$LASTEXITCODE
+          Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue
+          exit $code
