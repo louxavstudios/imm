@@ -302,6 +302,7 @@ async function refresh(manual=false) {
   const next=await request('library');
   data=next;
   data.installed=matchPackages(data);
+  syncGame();
   warnings=data.warnings.join(' · ');
   populateFilters();
   selected=displayedItems().find(item=>selected?.package?item.package?.name===selected.package.name:!item.package&&item.name===selected?.name&&item.author===selected?.author);
@@ -349,16 +350,6 @@ function filtersChanged() {
   list.scrollTop=0;
   render();
 }
-function searchOptions(key,open) {
-  const state=category_views[key];
-  state.summary.classList.toggle('searching',open);
-  state.input.hidden=!open;
-  state.search.replaceChildren(icon(open?'close':'search'));
-  state.search.setAttribute('aria-label',(open?'Close ':'Search ')+labels[key]+' options');
-  state.search.title=state.search.getAttribute('aria-label');
-  if (open) {state.category.open=true;state.input.focus();}
-  else {state.input.value='';state.input.oninput();}
-}
 function buildCategories() {
   for (const [key,label] of Object.entries(labels)) {
     const category=element('details','',find('#filter_categories'));
@@ -368,12 +359,6 @@ function buildCategories() {
     element('span',label,summary).className='category_label';
     const status=element('span','',summary);
     status.className='category_status';
-    const input=element('input','',summary);
-    input.type='search';input.hidden=true;input.className='category_search';
-    input.setAttribute('aria-label','Filter '+label+' options');
-    input.placeholder='Find '+label.toLowerCase()+'...';
-    const search=element('button','',summary);
-    search.className='category_search_toggle';search.type='button';
     const content=element('div','',category);
     content.className='filter_content';
     const tools=element('div','',content);
@@ -386,19 +371,7 @@ function buildCategories() {
     };
     const options=element('div','',content);
     options.id='filter_'+key;options.className='filter_list';
-    input.oninput=()=>{
-      const term=input.value.trim().toLowerCase();
-      for (const row of options.children) row.hidden=!row.textContent.toLowerCase().includes(term);
-    };
-    category_views[key]={category,summary,status,clear,input,search,list:options};
-    searchOptions(key,false);
-    search.onclick=event=>{event.preventDefault();event.stopPropagation();searchOptions(key,input.hidden);};
-    input.onclick=event=>event.stopPropagation();
-    input.onkeydown=event=>{
-      event.stopPropagation();
-      if (event.key==='Escape') {event.preventDefault();searchOptions(key,false);search.focus();}
-    };
-    category.addEventListener('toggle',()=>{if (!category.open) searchOptions(key,false);});
+    category_views[key]={category,summary,status,clear,list:options};
   }
 }
 function useLatestCompatibility() {
@@ -423,13 +396,13 @@ function populateFilters() {
       };
     }
     if (!values.length) element('small','No options available',state.list);
-    state.input.oninput();
+
   }
   updateCategories();
 }
 find('#reset_filters').onclick=()=>{
   latest_only=true;
-  for (const key of Object.keys(labels)) {filter_values[key].clear();searchOptions(key,false);}
+  for (const key of Object.keys(labels)) {filter_values[key].clear();}
   useLatestCompatibility();filtersChanged();
 };
 buildCategories();
@@ -510,7 +483,45 @@ find('#refresh').onclick=safely(async()=>{
   if (previous==='packages') packages();
 });
 find('#manager').onclick=safely(openManager);
-find('#game').onclick=safely(()=>request('game'));
+const game_button=find('#game');
+let game_state='idle', game_deadline=0, game_pending=false, game_checking=false;
+function gameState(state) {
+  const labels={idle:'Launch Icarus',starting:'Launching...',running:'Stop Icarus',stopping:'Stopping...'};
+  if (!Object.hasOwn(labels,state)) return;
+  if (game_state!==state) game_deadline=Date.now()+(state==='starting'?180000:20000);
+  game_state=state;
+  game_button.disabled=game_pending||state==='starting'||state==='stopping';
+  game_button.setAttribute('aria-label',labels[state]);
+  game_button.title=state==='running'?'Ask Icarus to close':state==='idle'?'Launch Icarus through Steam':labels[state];
+  game_button.querySelector('span').textContent=labels[state];
+  game_button.querySelector('svg').replaceWith(icon(state==='running'||state==='stopping'?'stop':'play'));
+  game_button.dataset.state=state;
+}
+async function syncGame() {
+  if (!data||game_pending||game_checking) return;
+  game_checking=true;
+  const previous=game_state;
+  try {
+    const state=await request('game_status');
+    if (game_pending||game_state!==previous) return;
+    if (previous==='starting'&&state==='idle'&&Date.now()<game_deadline) return;
+    if (previous==='stopping'&&state!=='idle'&&Date.now()<game_deadline) return;
+    if (state!==previous) gameState(state);
+  } catch {
+    if (Date.now()>game_deadline&&!game_pending) gameState('idle');
+  } finally {game_checking=false;}
+}
+game_button.onclick=safely(async()=>{
+  const stopping=game_state==='running';
+  game_pending=true;
+  gameState(stopping?'stopping':'starting');
+  let next=stopping?'running':'idle';
+  try {next=await request(stopping?'stop_game':'game');}
+  finally {game_pending=false;gameState(next);}
+});
+gameState('idle');
+setInterval(syncGame,1500);
+window.addEventListener('focus',syncGame);
 function report(text,error=false) {
   return request('report',{text,error});
 }
@@ -596,7 +607,7 @@ async function checkMirror(manual) {
       }
       if (result.status==='error') throw Error(result.error);
       if (result.status==='current' || result.status==='deferred') {
-        if (manual && result.status==='current') await report('Louxav IMM 0.0.11 is up to date.');
+        if (manual && result.status==='current') await report('Louxav IMM 0.0.12 is up to date.');
         return;
       }
       await new Promise(resolve=>setTimeout(resolve,650));

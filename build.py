@@ -11,18 +11,12 @@ from modal import compile_readme, patch_edk
 ROOT = Path(__file__).resolve().parent
 SDK = ROOT / 'sdk'
 REV = 'c0b09d61cab179feecb1cb166ed3cccb740d5ad0'
-NAME = 'IMM-Setup-0.0.11'
+NAME = 'IMM-Setup-0.0.12'
 subprocess.run(['pwsh', '-NoProfile', '-File', str(ROOT / 'artwork.ps1')], check=True)
 subprocess.run(['pwsh', '-NoProfile', '-File', str(ROOT / 'icon.ps1')], check=True)
 if not SDK.exists():
     subprocess.run(['git', 'clone', '--no-checkout', 'https://github.com/ecxogames/edk.git', str(SDK)], check=True)
     subprocess.run(['git', 'checkout', '--detach', REV], cwd=SDK, check=True)
-# Verify the pinned upstream archives during packaging. Ship hashes only.
-from server.setup_imm import distribution
-import tempfile
-with tempfile.TemporaryDirectory() as temp:
-    _, hashes = distribution(Path(temp))
-    print('Official IMM archives verified:', hashes)
 os.chdir(SDK)
 if subprocess.check_output(['git', 'rev-parse', 'HEAD'], text=True).strip() != REV:
     raise RuntimeError('Use the pinned EDK checkout in sdk/')
@@ -38,7 +32,7 @@ for folder in ('ui', 'server', 'private', 'public'):
             dest.rename(backup)
     if (ROOT / folder).exists():
         shutil.copytree(ROOT / folder, dest, dirs_exist_ok=True, ignore=shutil.ignore_patterns('__pycache__'))
-(SDK/'server/official_hashes.py').write_text('HASHES = '+repr(hashes)+'\n',encoding='utf8')
+
 shutil.copyfile(ROOT / 'imm.ico', SDK / 'imm.ico')
 shutil.copyfile(ROOT / 'properties.config', SDK / 'properties.config')
 
@@ -87,7 +81,7 @@ enable_relaunch(dist / 'installer.iss')
 subprocess.run([build.find_inno_setup(), str(dist / 'installer.iss')], check=True)
 assert (dist / (NAME + '.exe')).read_bytes()[:2] == b'MZ'
 with zipfile.ZipFile(dist / 'Standalone/app.pak') as pak:
-    for name in ('server/__init__.py', 'server/api.py', 'server/updater.py', 'server/library.py', 'server/setup_imm.py', 'server/official_hashes.py', 'server/readme.py', 'server/modfiles.py', 'ui/pages/missing.jpg', 'ui/pages/index.html',
+    for name in ('server/__init__.py', 'server/api.py', 'server/updater.py', 'server/library.py', 'server/setup_imm.py', 'server/game.py', 'server/official_hashes.py', 'server/readme.py', 'server/modfiles.py', 'ui/pages/missing.jpg', 'ui/pages/index.html',
                  'ui/modals/readme.html', 'ui/modals/properties.config', 'ui/pages/icons.js', 'ui/pages/material-license.txt', 'ui/pages/readme.js', 'ui/pages/model.js', 'ui/pages/app.js', 'ui/pages/style.css'):
         assert pak.read(name), name
     assert b'invokeBridge' in pak.read('ui/pages/app.js')

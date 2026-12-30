@@ -18,6 +18,7 @@ async function testLayout() {
       other.files={mapValue:{fields:{exmodz:{stringValue:'https://github.com/a/b'}}}};
       const library={extracted:{mods:[mod]},database:{documents:[{fields},{fields:other}]},details:{mining:{localReadme:true}},packages:[],warnings:[],history:''};
       const config={mods:[{name:'Better mining',author:'Example',version:'1.0'},{name:'Missing mod',author:'B'}],options:[]};
+      window.game_status='idle';
       window.reports=[];
       window.reader_calls=[];
       window._openModalNative=name=>{window.reader_calls.push(name);window.closeReader=window.__esd_resolveModal;};
@@ -25,6 +26,9 @@ async function testLayout() {
       window.installed=[];
       window.download_result=null;
       window.invokeBridge=async req=>{
+        if (req.action==='game_status') return {result:window.game_status};
+        if (req.action==='game') return {result:'starting'};
+        if (req.action==='stop_game') {window.game_status='idle';return {result:'stopping'};}
         if (req.action==='report') window.reports.push(req.text);
         if (req.action==='readme') {window.reader_calls.push(req.name);return {result:'fixture'};}
         if (req.action==='readme_end') {window.reader_calls.push(req.id);return {result:null};}
@@ -103,15 +107,7 @@ async function testLayout() {
     assert.equal(await page.locator('.sort_buttons').count(),0);
     assert.deepEqual(await page.locator('#filter_compatibility input').evaluateAll(inputs=>inputs.map(input=>input.value)),['w264','w117']);
     assert(await page.locator('#filter_compatibility input[value="w264"]').isChecked());
-    await page.getByRole('button',{name:'Search Version options'}).click();
-    const version_search=page.getByRole('searchbox',{name:'Filter Version options'});
-    assert(await version_search.isVisible());
-    assert(!(await page.locator('#category_version .category_label').isVisible()));
-    await version_search.fill('2.0');
-    assert.equal(await page.locator('#filter_version label:visible').count(),1);
-    await page.keyboard.press('Escape');
-    assert(!(await version_search.isVisible()));
-    await page.locator('#category_version summary').click();
+    assert.equal(await page.locator('#filters summary button,#filters input[type=search]').count(),0);
     assert.deepEqual(await page.locator('#items').boundingBox(),panel_before);
     assert(await page.locator('#filters').evaluate(menu=>menu.getBoundingClientRect().right<=innerWidth));
     for (const [category,value] of [['author','Example'],['version','2.0'],['compatibility','w264'],['format','PAK']]) {
@@ -166,8 +162,17 @@ async function testLayout() {
       await page.click('#'+control);
     }
     assert.deepEqual(await page.evaluate(()=>window.reports),[
-      'Original IMM\nInstalled version 2.5.2','Original IMM 2.5.2 is up to date.','Louxav IMM 0.0.11 is up to date.'
+      'Original IMM\nInstalled version 2.5.2','Original IMM 2.5.2 is up to date.','Louxav IMM 0.0.12 is up to date.'
     ]);
+    await page.setViewportSize({width:1200,height:700});
+    await page.click('#game');
+    assert(await page.isDisabled('#game'));
+    assert.equal(await page.locator('#game span').innerText(),'Launching...');
+    await page.evaluate(()=>window.game_status='running');
+    await page.waitForSelector('#game[data-state=running]');
+    assert.equal(await page.locator('#game span').innerText(),'Stop Icarus');
+    await page.click('#game');
+    await page.waitForSelector('#game[data-state=idle]');
     assert.deepEqual(errors,[]);
     // Exercise the exact modal template and renderer that the EDK builder embeds.
     const fs=require('node:fs');
@@ -188,7 +193,7 @@ async function testLayout() {
     await reader.click('#readme_close');
     assert(await reader.evaluate(()=>window.closed_reader));
     await reader.close();
-    console.log('Two-panel UI, fallback artwork, sharing, latest compatibility, in-row filter search, native readme template, mod actions and native reports passed at 1200, 850 and 640 px.');
+    console.log('Two-panel UI, fallback artwork, sharing, latest compatibility, simplified filters, game states, native readme template, mod actions and native reports passed at 1200, 850 and 640 px.');
   } finally {await browser.close();}
 }
 testLayout().catch(error=>{console.error(error);process.exitCode=1;});

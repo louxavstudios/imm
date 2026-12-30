@@ -1,7 +1,7 @@
 """EDK entry point. No network listener or browser-facing file API."""
 import ctypes
 import json
-from server import updater, library, readme, modfiles, setup_imm
+from server import updater, library, readme, modfiles, setup_imm, game as game_control
 import base64
 import os
 from pathlib import Path
@@ -211,6 +211,13 @@ def dispatch(request):
     if action == 'choose':
         return choose()
     root = locate()
+    if action in ('game_status','stop_game','game'):
+        content=game_folder(root).parent.parent
+        if action=='game_status':
+            return game_control.state(content)
+        if action=='stop_game':
+            return game_control.stop(content,ask)
+        return game_control.launch(content)
     if action == 'readme':
         folder = mod_folder(root, request['key']) if request.get('key') else None
         return readme.start_window(folder, request.get('url', ''), request.get('name', 'Readme'))
@@ -268,8 +275,6 @@ def dispatch(request):
         return toggle(game_folder(root), name)
     if action == 'folder':
         os.startfile(str(mod_folder(root, request['key']) if request.get('key') else game_folder(root)))
-    elif action == 'game':
-        os.startfile('steam://rungameid/1149460')
     elif action == 'manager':
         if not ctypes.windll.shell32.IsUserAnAdmin():
             raise ValueError('Original IMM requires administrator privileges.')

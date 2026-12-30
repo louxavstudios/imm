@@ -92,15 +92,9 @@ img.placeholder{object-fit:cover}
 #filters label{width:100%;height:auto;min-width:0;margin:0;padding:6px 5px;border:0;border-radius:5px;display:flex;gap:9px;background:none;color:#ddd;font-size:12px;cursor:pointer;overflow-wrap:anywhere}
 #filters label:hover{background:#ffffff0b}
 #filters input[type=checkbox]{width:14px;height:14px;flex:none;margin:0;accent-color:#ddd}
-#filters .category_search{flex:1;min-width:0;border:0;background:#191919;border-radius:6px;height:29px;padding:0 9px;font-size:12px}
 .category_label{flex:1;min-width:0}
 .filter_category>summary{min-height:43px}
-.category_search_toggle{margin-left:auto;padding:4px;flex:none;order:3}
-.category_search_toggle svg{width:16px;height:16px}
 .filter_category>summary::after{margin-left:0}
-.filter_category>summary.searching{gap:4px;padding:5px 8px}
-.filter_category>summary.searching::after,.filter_category>summary.searching .category_label,.filter_category>summary.searching .category_status{display:none}
-#filters input[type=search]::-webkit-search-cancel-button{display:none}
 .filter_tools{display:flex;align-items:center;justify-content:space-between;margin-bottom:4px;min-height:23px}
 .filter_tools small{font-size:11px}
 .filter_tools button{padding:4px 5px;font-size:11px}
@@ -122,3 +116,8 @@ img.placeholder{object-fit:cover}
 #favourites{margin-left:auto}
 #filter_toggle{margin-left:0}
 @media(max-width:760px){.toolbar{padding:10px;gap:4px}.toolbar h1{font-size:15px}#summary{padding:3px 5px}}
+
+#game[data-state=running]{background:#3c2526;color:#ffb7b7}
+#game[data-state=running]:hover{background:#562b2e}
+@media(min-width:800px){#game[data-state=starting] span,#game[data-state=running] span,#game[data-state=stopping] span{display:inline}}
+@media(max-width:799px){#game:not([data-state=idle]) span{display:inline}#game:not([data-state=idle]){padding:0 6px;font-size:11px}#game:not([data-state=idle]) svg{display:none}#titlebar:has(#game:not([data-state=idle])) label{width:12vw}}
