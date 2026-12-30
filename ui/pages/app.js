@@ -548,7 +548,7 @@ async function saveWallet(){
   if(saving||!Object.keys(changes).length)return;
   saving=true;
   try{
-    const message=await request('save_balances',{account:editing_account,changes});
+    const message=await request('save_balances',{account:editing_account,changes:{...changes}});
     for(const k in changes)delete changes[k];
     await report(message);
   }catch(error){await report(error.message,true);}

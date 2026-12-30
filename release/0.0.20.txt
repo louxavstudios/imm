@@ -1,1 +1,2 @@
 IMM 0.0.20 · Windows x64
+Send a separate snapshot of queued amounts to the save confirmation.
