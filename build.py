@@ -5,11 +5,12 @@ import shutil
 import subprocess
 import sys
 import zipfile
+from installer import enable_relaunch
 
 ROOT = Path(__file__).resolve().parent
 SDK = ROOT / 'sdk'
 REV = 'c0b09d61cab179feecb1cb166ed3cccb740d5ad0'
-NAME = 'IMM-Setup-0.0.6'
+NAME = 'IMM-Setup-0.0.7'
 subprocess.run(['pwsh', '-NoProfile', '-File', str(ROOT / 'artwork.ps1')], check=True)
 subprocess.run(['pwsh', '-NoProfile', '-File', str(ROOT / 'icon.ps1')], check=True)
 if not SDK.exists():
@@ -69,6 +70,8 @@ if not build.find_inno_setup():
 build.choose_installer_name = lambda title: NAME
 build.build_installer()
 dist = SDK / 'dist'
+enable_relaunch(dist / 'installer.iss')
+subprocess.run([build.find_inno_setup(), str(dist / 'installer.iss')], check=True)
 assert (dist / (NAME + '.exe')).read_bytes()[:2] == b'MZ'
 with zipfile.ZipFile(dist / 'Standalone/app.pak') as pak:
     for name in ('server/__init__.py', 'server/api.py', 'server/updater.py', 'server/sharing.py', 'server/readme.py', 'ui/pages/missing.jpg', 'ui/pages/index.html',

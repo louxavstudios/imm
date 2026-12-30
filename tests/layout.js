@@ -109,7 +109,7 @@ async function testLayout() {
       await page.click('#'+control);
     }
     assert.deepEqual(await page.evaluate(()=>window.reports),[
-      'Original IMM\nInstalled version 2.5.2','Original IMM 2.5.2 is up to date.','Louxav IMM 0.0.6 is up to date.'
+      'Original IMM\nInstalled version 2.5.2','Original IMM 2.5.2 is up to date.','Louxav IMM 0.0.7 is up to date.'
     ]);
     assert.deepEqual(errors,[]);
     console.log('Two-panel UI, fallback artwork, sharing, collapsible multi-sort filters, readme and native reports passed at 1200, 850 and 640 px.');
