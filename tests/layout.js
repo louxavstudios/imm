@@ -84,6 +84,9 @@ async function testLayout() {
         }
       }
     }
+    assert(await page.isEnabled('#install_all'));
+    assert(await page.evaluate(()=>document.querySelector('#install_all').previousElementSibling.id==='share'));
+    assert(!(await page.isVisible('#uninstall_all')));
     await page.click('#share');
     assert(await page.isVisible('#import_zip'));
     assert(await page.isVisible('#export_zip'));
@@ -156,6 +159,8 @@ async function testLayout() {
     await page.click('[data-tab="installed"]');
     assert(!(await page.isVisible('#filter_toggle')));
     assert(!(await page.isVisible('#filters')));
+    assert(await page.isEnabled('#uninstall_all'));
+    assert(!(await page.isVisible('#install_all')));
     await page.locator('.item').filter({hasText:'Installed'}).click();
     await page.getByRole('button',{name:'Remove from game'}).click();
     await page.waitForFunction(()=>window.reports.some(text=>text.startsWith('Removed mining.pak')));
@@ -174,7 +179,7 @@ async function testLayout() {
       await page.click('#'+control);
     }
     assert.deepEqual(await page.evaluate(()=>window.reports),[
-      'Original IMM\nInstalled version 2.5.2','Original IMM 2.5.2 is up to date.','Louxav IMM 0.0.13 is up to date.'
+      'Original IMM\nInstalled version 2.5.2','Original IMM 2.5.2 is up to date.','Louxav IMM 0.0.14 is up to date.'
     ]);
     await page.setViewportSize({width:1200,height:700});
     await page.click('#game');

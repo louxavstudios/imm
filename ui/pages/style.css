@@ -123,3 +123,13 @@ img.placeholder{object-fit:cover}
 #game[data-state=running]:hover{background:#562b2e}
 @media(min-width:800px){#game[data-state=starting] span,#game[data-state=running] span,#game[data-state=stopping] span{display:inline}}
 @media(max-width:799px){#game:not([data-state=idle]) span{display:inline}#game:not([data-state=idle]){padding:0 6px;font-size:11px}#game:not([data-state=idle]) svg{display:none}#titlebar:has(#game:not([data-state=idle])) label{width:12vw}}
+
+#install_all,#uninstall_all{font-size:13px;padding:7px 9px;background:#292929;color:white;white-space:nowrap}
+#uninstall_all{margin-left:auto}
+#install_all:hover,#uninstall_all:hover{background:#393939}
+@media(max-width:960px){#share,#install_all,#uninstall_all{font-size:12px;padding:6px}#share svg{display:none}.toolbar{gap:5px;padding:10px}}
+@media(max-width:820px){
+.toolbar:has(#share:not([hidden])){display:grid;grid-template-columns:max-content max-content 1fr}
+.toolbar:has(#share:not([hidden])) #share{grid-column:1/3;grid-row:2;margin:0}
+.toolbar:has(#share:not([hidden])) #install_all{grid-column:3;grid-row:2;justify-self:start}
+}

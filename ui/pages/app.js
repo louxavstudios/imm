@@ -180,14 +180,26 @@ function displayedItems() {
   return active==='installed'?data.installed:active==='local'?data.local.filter(item=>item.key!=='IMM_Merged_Mod'):data.catalog;
 }
 let busy=false;
+function updateBatchButtons() {
+  const install=find('#install_all'), uninstall=find('#uninstall_all');
+  install.hidden=active!=='local';
+  uninstall.hidden=active!=='installed';
+  install.disabled=busy||!data?.local.some(item=>item.key!=='IMM_Merged_Mod'&&!item.installed);
+  uninstall.disabled=busy||!data?.packages.length;
+}
+find('#install_all').onclick=safely(()=>modAction('install_all'));
+find('#uninstall_all').onclick=safely(()=>modAction('uninstall_all'));
 async function modAction(action,item={}) {
   if (busy) return report('Another mod operation is in progress.');
   const order=action==='save_mod'?['exmodz','exmod','pak','zip']:['pak','exmodz','exmod','zip'];
   const kind=order.find(type=>item.downloads?.[type]);
   busy=true;
+  updateBatchButtons();
+  const entries=action==='install_all'?data.local.filter(mod=>mod.key!=='IMM_Merged_Mod'&&!mod.installed)
+    .map(mod=>({key:mod.key,origin:mod.catalog_item?modId(mod.catalog_item):null})):undefined;
   const buttons=[...panel.querySelectorAll('.actions button:not(:disabled)')];
   try {
-    const id=await request(action,{key:item.key,kind,url:item.downloads?.[kind],origin:item.key?(item.catalog_item?modId(item.catalog_item):null):modId(item)});
+    const id=await request(action,{entries,key:item.key,kind,url:item.downloads?.[kind],origin:item.key?(item.catalog_item?modId(item.catalog_item):null):modId(item)});
     if (!id) return;
     buttons.forEach(control=>control.disabled=true);
     while (true) {
@@ -199,9 +211,10 @@ async function modAction(action,item={}) {
       }
       await new Promise(resolve=>setTimeout(resolve,250));
     }
-  } finally {busy=false;buttons.forEach(control=>control.disabled=false);}
+  } finally {busy=false;updateBatchButtons();buttons.forEach(control=>control.disabled=false);}
 }
 async function removePackage(item) {
+  if (busy) return report('Another mod operation is in progress.');
   const path=await request('remove_package',{name:item.name});
   if (!path) return;
   await refresh();
@@ -209,6 +222,7 @@ async function removePackage(item) {
 }
 function render() {
   for (const tab of find('nav').children) tab.setAttribute('aria-pressed',tab.dataset.tab===active);
+  updateBatchButtons();
   find('#share').hidden=active!=='local';
   if (active!=='local') toggleZip(false);
   find('#title').textContent=tabs[active];
@@ -607,7 +621,7 @@ async function checkMirror(manual) {
       }
       if (result.status==='error') throw Error(result.error);
       if (result.status==='current' || result.status==='deferred') {
-        if (manual && result.status==='current') await report('Louxav IMM 0.0.13 is up to date.');
+        if (manual && result.status==='current') await report('Louxav IMM 0.0.14 is up to date.');
         return;
       }
       await new Promise(resolve=>setTimeout(resolve,650));

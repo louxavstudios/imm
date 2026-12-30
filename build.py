@@ -11,7 +11,7 @@ from modal import compile_readme, patch_edk
 ROOT = Path(__file__).resolve().parent
 SDK = ROOT / 'sdk'
 REV = 'c0b09d61cab179feecb1cb166ed3cccb740d5ad0'
-NAME = 'IMM-Setup-0.0.13'
+NAME = 'IMM-Setup-0.0.14'
 subprocess.run(['pwsh', '-NoProfile', '-File', str(ROOT / 'artwork.ps1')], check=True)
 subprocess.run(['pwsh', '-NoProfile', '-File', str(ROOT / 'icon.ps1')], check=True)
 if not SDK.exists():

@@ -56,3 +56,30 @@ class LibraryTests(unittest.TestCase):
             self.assertFalse(api.dispatch({'action':'can_open_manager'}))
             with patch.object(api,'locate',return_value=Path.cwd()), self.assertRaises(ValueError):
                 api.dispatch({'action':'manager'})
+
+    def test_batch_install_and_recover(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root=Path(temp)
+            game=root/'mods'
+            game.mkdir()
+            for key in ['First','Second']:
+                source=root/key
+                source.mkdir()
+                (source/(key+'.EXMOD')).write_text('{"Rows":[]}')
+                (source/(key+'.pak')).write_bytes(bytes.fromhex('e1126f5a'))
+                library.add(root,[({'fileName':key},source)])
+            (game/'keep.txt').write_text('keep')
+            with patch.object(api,'SETTINGS',root/'settings'), patch.object(api,'locate',return_value=root), patch.object(api,'game_folder',return_value=game), patch.object(api,'ask',return_value=True):
+                def run(action):
+                    job=api.dispatch(dict(action=action,entries=[dict(key='First'),dict(key='Second')]))
+                    api.modfiles.jobs[job].result(timeout=10)
+                    return api.dispatch(dict(action='download_status',id=job))
+                self.assertIn('Installed 2',run('install_all'))
+                self.assertIn('Skipped 2',run('install_all'))
+                api.toggle(game,'First.pak')
+                self.assertIn('Uninstalled 2',run('uninstall_all'))
+                self.assertEqual(list(game.iterdir()),[game/'keep.txt'])
+                self.assertEqual(len(library.index(root)['mods']),2)
+                self.assertEqual(len(list((root/'RemovedMods').rglob('*.pak*'))),2)
+                with patch.object(api,'ask',return_value=False):
+                    self.assertIsNone(api.dispatch(dict(action='install_all',entries=[dict(key='First')])))

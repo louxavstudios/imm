@@ -157,6 +157,37 @@ def save_preferences(info):
     temp.replace(path)
 
 
+def batch(root, folder, install, entries):
+    failures=[]
+    changes={}
+    skipped=0
+    for entry in entries:
+        name=entry['key'] if install else entry['name']
+        try:
+            if install:
+                result=library.perform(root,folder,dict(action='install_saved',key=name,origin=entry.get('origin')))
+                changes[result['installed_name'].lower()]=entry.get('origin')
+            else:
+                file=modfiles.package(folder,name)
+                stat=file.stat()
+                if stat.st_size!=entry['size'] or stat.st_mtime_ns!=entry['modified']:
+                    raise ValueError('File changed. Refresh and try again.')
+                modfiles.remove(folder,name,SETTINGS.parent/'RemovedMods')
+                changes[name.lower().removesuffix('.disabled')]=None
+        except Exception as error:
+            if install and str(error).startswith('Already installed.'):
+                skipped+=1
+            else:
+                failures.append(f'{name}: {error}')
+    verb='Installed' if install else 'Uninstalled'
+    message=f'{verb} {len(entries)-skipped-len(failures)}. Skipped {skipped}. Failed {len(failures)}.'
+    if not install:
+        message+='\nRecovery folder: '+str(SETTINGS.parent/'RemovedMods')
+    if failures:
+        message+='\n\n'+'\n'.join(failures)
+    return dict(changes=changes,message=message)
+
+
 def dispatch(request):
     action = request['action']
     if action == 'favourite':
@@ -202,6 +233,16 @@ def dispatch(request):
         return readme.status(request['id'])
     if action == 'download_status':
         result=modfiles.status(request['id'])
+        if isinstance(result,dict) and 'changes' in result:
+            info=preferences()
+            origins=info.setdefault('origins',{})
+            for name,origin in result['changes'].items():
+                if origin:
+                    origins[name]=origin
+                else:
+                    origins.pop(name,None)
+            save_preferences(info)
+            return result['message']
         if isinstance(result,dict) and 'installed_name' in result:
             info=preferences()
             info.setdefault('origins',{})[result['installed_name'].lower()]=result['origin']
@@ -221,6 +262,29 @@ def dispatch(request):
     if action == 'readme':
         folder = mod_folder(root, request['key']) if request.get('key') else None
         return readme.start_window(folder, request.get('url', ''), request.get('name', 'Readme'))
+    if action in ('install_all','uninstall_all'):
+        if any(not job.done() for job in modfiles.jobs.values()):
+            raise ValueError('Another mod operation is in progress.')
+        folder=game_folder(root)
+        install=action=='install_all'
+        if install:
+            selected={item['key']:item for item in request['entries']}
+            entries=[selected[e['fileName']] for e in library.index(root)['mods']
+                     if e['fileName'] in selected and e['fileName'].casefold()!='imm_merged_mod']
+            prompt=f'Install {len(entries)} library mods to Icarus?\n\nExisting packages are kept. Mods that change the same game data may conflict.'
+        else:
+            entries=[]
+            for file in folder.iterdir():
+                if file.is_file() and not file.is_symlink() and file.name.lower().endswith(('.pak','.pak.disabled')):
+                    stat=file.stat()
+                    entries.append(dict(name=file.name,size=stat.st_size,modified=stat.st_mtime_ns))
+            prompt=f'Uninstall all {len(entries)} game packages, including disabled and merged PAKs?\n\nFiles will be moved to recovery. Your library stays intact.'
+        if not entries:
+            raise ValueError('No mods to process. Refresh the list.')
+        if not ask(prompt+'\n\nClose Icarus before continuing.'):
+            return None
+        modfiles.jobs['batch']=modfiles.executor.submit(batch,root,folder,install,entries)
+        return 'batch'
     if action in ('save_mod','install_mod','install_saved','remove_saved','export_zip','import_zip'):
         if any(not job.done() for job in modfiles.jobs.values()):
             raise ValueError('Another mod operation is in progress.')

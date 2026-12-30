@@ -21,6 +21,8 @@ Requires 64-bit Windows and Microsoft Edge WebView2 Runtime. No GitHub account, 
 - **Library** holds your extracted mods. Install one later or remove it from the library without changing the game.
 - **Import / Export** in Library shares the saved mods as a ZIP. Imports keep existing entries with the same folder name.
 
+**Install all** adds missing library mods. **Uninstall all** moves all installed and disabled PAKs to recovery, including merged packages. Your saved library stays intact.
+
 Close Icarus before installing. Mods that change the same game tables may conflict. A merged PAK is managed as one package.
 
 You can install supported mods without opening original IMM. Keep its folder for the catalog, settings, UnrealPak and extracted game data. Use the original tools to refresh those files after game updates.
