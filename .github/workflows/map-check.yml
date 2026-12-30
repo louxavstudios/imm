@@ -33,7 +33,7 @@ jobs:
               for p,b in files.items():z.writestr(p,b)
           '@ | python -
           $proc=Start-Process "$dest\IMM.exe" -WorkingDirectory $dest -PassThru -WindowStyle Hidden
-          Start-Sleep 12
+          Start-Sleep 30
           if ($proc.HasExited) {throw "App exited $($proc.ExitCode)"}
           $env:APP_PID=$proc.Id
           @'
@@ -68,5 +68,9 @@ jobs:
           print('Native map visible')
           '@ | python -
           $code=$LASTEXITCODE
+          Add-Type -AssemblyName UIAutomationClient
+          $root=[System.Windows.Automation.AutomationElement]::FromHandle($proc.MainWindowHandle)
+          $docs=$root.FindAll([System.Windows.Automation.TreeScope]::Descendants,[System.Windows.Automation.Condition]::TrueCondition)
+          $docs | Select-Object -First 55 | ForEach-Object { Write-Host $_.Current.Name.Substring(0,[Math]::Min(65,$_.Current.Name.Length)) }
           Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue
           exit $code
