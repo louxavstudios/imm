@@ -133,3 +133,20 @@ img.placeholder{object-fit:cover}
 .toolbar:has(#share:not([hidden])) #share{grid-column:1/3;grid-row:2;margin:0}
 .toolbar:has(#share:not([hidden])) #install_all{grid-column:3;grid-row:2;justify-self:start}
 }
+
+@media(max-width:1320px){nav button{padding:0 8px}#titlebar label{width:18vw}}
+@media(max-width:1120px){nav button span{display:none}nav button svg{display:block}nav button{padding:0 10px}}
+#atlas,#trainer{background:#171717;border:1px solid #343434;border-radius:14px;overflow:auto;flex:1;min-height:0}
+#atlas{display:flex;flex-direction:column;overflow:hidden}
+#atlas iframe{border:0;width:100%;flex:1;min-height:0;background:#101415}
+.tool_head,.field_notes,#switches>div{display:flex;align-items:center;gap:14px;padding:12px 20px;border-bottom:1px solid #303030}
+.tool_head span,.field_notes strong{color:#f4c653;letter-spacing:1.5px;text-transform:uppercase;font-size:11px}
+.tool_head a,.field_notes button,#switches button{margin-left:auto;white-space:nowrap;background:#292929;font-size:13px}
+.field_notes{border-top:1px solid #333;color:#ccc;font-size:13px}
+#trainer{width:min(100%,820px);margin:0 auto}
+#session,#trainer p{padding:16px 20px;margin:0;line-height:1.5;color:#bbb;background:#1d1d1d}
+#connect{margin:12px 20px}
+#switches>div{padding:19px 20px}
+#switches small{display:block;color:#aaa;margin-top:5px;font-size:13px}
+#switches button{min-width:70px;border-radius:20px}
+#switches button[aria-checked=true]{background:#f4c653;color:#161616}

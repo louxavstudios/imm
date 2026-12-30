@@ -252,6 +252,12 @@ def dispatch(request):
     if action == 'choose':
         return choose()
     root = locate()
+    if action == 'cheats':
+        from server import cheats
+        content = game_folder(root).parent.parent
+        if game_control.state(content) != 'running':
+            raise ValueError('Launch Icarus to use')
+        return cheats.control(content, request, ask)
     if action in ('game_status','stop_game','game'):
         content=game_folder(root).parent.parent
         if action=='game_status':
@@ -322,7 +328,17 @@ def dispatch(request):
         save_preferences(info)
         return path
     if action == 'library':
-        return snapshot(root)
+        result = snapshot(root)
+        if any(p['name'].lower()=='unlocktechwithoutmission_p.pak' and p['size']==5353832 for p in result['packages']):
+            folder = game_folder(root)
+            try:
+                if game_control.state(folder.parent.parent)=='idle':
+                    library.repair(root,folder,SETTINGS.parent/'RemovedMods',ask)
+                    return snapshot(root)
+                result['warnings'].append('Close Icarus and refresh IMM to check the crafting conflict.')
+            except (OSError,ValueError) as error:
+                result['warnings'].append('Could not check crafting data. '+str(error))
+        return result
     if action in ('version', 'updates'):
         version = powershell(root, "(Get-Item -LiteralPath '.\\IcarusModManager.exe').VersionInfo.FileVersion")
         result = {'installed': version.removesuffix('.0') if version.count('.') == 3 else version}

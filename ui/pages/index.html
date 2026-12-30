@@ -18,7 +18,7 @@
 <button id="close" data-icon="close" title="Close" aria-label="Close"></button>
 </div></div>
 <div id="menu" hidden>
-<strong>Louxav IMM · 0.0.14</strong>
+<strong>Louxav IMM · 0.0.15</strong>
 <button id="mirror" data-icon="update" title="Check for app updates">Check for app updates</button>
 <a id="releases" data-icon="external" href="https://github.com/louxavstudios/imm/releases/latest" target="_blank" rel="noopener noreferrer" title="View releases">View releases</a>
 <hr><strong>Original IMM</strong>
@@ -30,6 +30,18 @@
 </div>
 <div id="zip_menu" hidden><button id="import_zip" title="Import from .zip">Import from .zip</button><button id="export_zip" title="Export to .zip">Export to .zip</button></div>
 <main>
+<div id="atlas" hidden>
+<div class="tool_head"><h1>Map</h1><span>ICARUS</span><a href="https://pindrop.gg/icarus/map" target="_blank" rel="noopener noreferrer">Open PinDrop ↗</a></div>
+<iframe title="Interactive Icarus map by PinDrop" sandbox="allow-scripts allow-same-origin" referrerpolicy="no-referrer"></iframe>
+<div class="field_notes"><strong>Field notes</strong><span id="hint"></span><button id="next_hint" title="Next field note">Next →</button></div>
+</div>
+<div id="trainer" hidden>
+<div class="tool_head"><h1>Cheats</h1><span>Experimental</span><a href="https://github.com/UE4SS-RE/RE-UE4SS/releases" target="_blank" rel="noopener noreferrer">UE4SS ↗</a></div>
+<div id="session" role="status"></div>
+<button class="primary" hidden id="connect">Install IMM companion</button>
+<div id="switches"></div>
+<p>For solo play. Back up your save first. Restarting Icarus resets the switches. Crafted items and purchases stay in your save.</p>
+</div>
 
 <section>
 <div id="left">

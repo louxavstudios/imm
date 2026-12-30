@@ -26,6 +26,10 @@ async function testLayout() {
       window.installed=[];
       window.download_result=null;
       window.invokeBridge=async req=>{
+        if (req.action==='cheats') {
+          if (req.toggle) window.checked_key=req.toggle;
+          return {result:{ready:true,message:'Connected',states:{[window.checked_key]:'on'}}};
+        }
         if (req.action==='game_status') return {result:window.game_status};
         if (req.action==='game') return {result:'starting'};
         if (req.action==='stop_game') {window.game_status='idle';return {result:'stopping'};}
@@ -50,7 +54,15 @@ async function testLayout() {
     });
     await page.goto(pathToFileURL(resolve('ui/pages/index.html')).href);
     await page.waitForSelector('.item');
-    assert.equal(await page.locator('nav button').count(),3);
+    assert.equal(await page.locator('nav button').count(),5);
+    const cheats_tab=page.locator('[data-tab="cheats"]');
+    assert(await cheats_tab.isDisabled());
+    assert.equal(await cheats_tab.getAttribute('title'),'Launch Icarus to use');
+    await page.route('https://pindrop.gg/**',route=>route.fulfill({body:'Map fixture'}));
+    await page.click('[data-tab="map"]');
+    assert(await page.isVisible('#atlas iframe'));
+    assert.equal(await page.getAttribute('#atlas iframe','src'),'https://pindrop.gg/icarus/map/embed');
+    await page.click('[data-tab="catalog"]');
     assert.equal(await page.locator('.item').count(),1);
     assert((await page.locator('.item').first().innerText()).includes('Better mining'));
     assert.equal(await page.locator('#titlebar #filter_toggle').count(),0);
@@ -166,12 +178,12 @@ async function testLayout() {
     await page.waitForFunction(()=>window.reports.some(text=>text.startsWith('Removed mining.pak')));
     assert.equal(await page.locator('.item').filter({hasText:'Installed'}).count(),0);
     await page.fill('#search','mining');
-    assert.equal(await page.locator('nav [aria-pressed=true]').innerText(),'Browse Mods');
+    assert.equal(await page.locator('nav [aria-pressed=true]').textContent(),'Browse Mods');
     await page.click('#help');
     assert(await page.isVisible('#choose'));
     await page.keyboard.press('Escape');
     assert(!(await page.isVisible('#choose')));
-    assert(await page.evaluate(()=>document.querySelectorAll('#titlebar svg path').length===10 &&
+    assert(await page.evaluate(()=>document.querySelectorAll('#titlebar svg path').length===12 &&
       [...document.querySelectorAll('nav button')].every(el=>getComputedStyle(el).borderTopWidth==='0px')));
     await page.evaluate(()=>window.reports.length=0);
     for (const control of ['version','updates','mirror']) {
@@ -179,7 +191,7 @@ async function testLayout() {
       await page.click('#'+control);
     }
     assert.deepEqual(await page.evaluate(()=>window.reports),[
-      'Original IMM\nInstalled version 2.5.2','Original IMM 2.5.2 is up to date.','Louxav IMM 0.0.14 is up to date.'
+      'Original IMM\nInstalled version 2.5.2','Original IMM 2.5.2 is up to date.','Louxav IMM 0.0.15 is up to date.'
     ]);
     await page.setViewportSize({width:1200,height:700});
     await page.click('#game');
@@ -188,8 +200,14 @@ async function testLayout() {
     await page.evaluate(()=>window.game_status='running');
     await page.waitForSelector('#game[data-state=running]');
     assert.equal(await page.locator('#game span').innerText(),'Stop Icarus');
+    await cheats_tab.click();
+    assert.equal(await page.locator('[role=switch]').count(),5);
+    await page.getByRole('switch',{name:'Free Build'}).click();
+    await page.waitForSelector('[role=switch][aria-checked=true]');
     await page.click('#game');
     await page.waitForSelector('#game[data-state=idle]');
+    assert(await cheats_tab.isDisabled());
+    assert(!(await page.isVisible('#trainer')));
     assert.deepEqual(errors,[]);
     // Exercise the exact modal template and renderer that the EDK builder embeds.
     const fs=require('node:fs');

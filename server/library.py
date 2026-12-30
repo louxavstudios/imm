@@ -1,4 +1,5 @@
 """Extract, store and package mods independently of the original IMM interface."""
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -194,12 +195,72 @@ def merge(row, changes):
             row[key] = value
 
 
+# UnlockTechWithoutMission 1.0 bundled an unrelated 2,163-row recipe snapshot.
+# Match its contents, never drop an unknown table or an intentional recipe edit.
+STALE_RECIPES = '81fbfd4c629c2c38bbdbbd74404d35f61d4774ac9fa2dfeb05ec413be95bab42'
+RECIPES = 'data/Crafting/D_ProcessorRecipes.json'
+
+
+def stale_table(source, doc):
+    recipes = source/RECIPES
+    return (doc.get('fileName') == 'UnlockTechWithoutMission'
+            and not any('processorrecipes' in p['CurrentFile'].lower() for p in doc['Rows'])
+            and recipes.is_file() and recipes.stat().st_size == 3813692
+            and hashlib.sha256(recipes.read_bytes()).hexdigest() == STALE_RECIPES)
+
+
+def repack(root, content, output, work):
+    response = work/'pack.txt'
+    response.write_text(f'"{content / "*.*"}" "../../../Icarus/Content/*.*"\n',encoding='utf8')
+    unreal(root,output,'-Create='+str(response))
+    return output
+
+
+def clean_package(root, pak, work):
+    if pak.name.lower() != 'unlocktechwithoutmission_p.pak':
+        return pak
+    folder = work/'checked'
+    extract_package(root,pak,folder)
+    document = folder/'UnlockTechWithoutMission.EXMOD'
+    if not document.is_file() or not stale_table(folder,read(document)):
+        return pak
+    (folder/RECIPES).unlink()
+    result = repack(root,folder,work/pak.name,work)
+    verified = work/'verified'
+    extract_package(root,result,verified)
+    for item in files(folder):
+        if item.read_bytes() != (verified/item.relative_to(folder)).read_bytes():
+            raise ValueError('Repair verification failed.')
+    if (verified/RECIPES).exists():
+        raise ValueError('Stale crafting table still present.')
+    return result
+
+
+def repair(root, folder, recovery, ask):
+    pak = folder/'UnlockTechWithoutMission_P.pak'
+    if not pak.is_file() or pak.is_symlink() or pak.stat().st_size != 5353832:
+        return
+    with tempfile.TemporaryDirectory() as temp:
+        result = clean_package(root,pak,Path(temp))
+        if result == pak or not ask('UnlockTechWithoutMission contains outdated crafting costs that can override FreeBuild. Remove only this stale table? IMM will keep a recovery copy and both mods will stay separate.'):
+            return
+        recovery.mkdir(parents=True,exist_ok=True)
+        shutil.copy2(pak,recovery/(uuid.uuid4().hex+'-'+pak.name))
+        with tempfile.TemporaryDirectory(dir=folder) as stage:
+            pending = Path(stage)/'repair.part'
+            shutil.copyfile(result,pending)
+            os.replace(pending,pak)
+
+
 def build(root, source, key, work):
     doc = read(source/(key+'.EXMOD'))
+    skip_recipes = stale_table(source,doc)
     content = work/'Content'
     content.mkdir()
     for item in files(source):
         if item.suffix.lower() in ('.uasset','.uexp','.ubulk','.umap','.json','.locres','.ufont'):
+            if skip_recipes and item == source/RECIPES:
+                continue
             destination = content/item.relative_to(source)
             destination.parent.mkdir(parents=True,exist_ok=True)
             shutil.copyfile(item,destination)
@@ -227,11 +288,7 @@ def build(root, source, key, work):
     if not any(files(content)):
         raise ValueError('No installable game data in this mod.')
     shutil.copyfile(source/(key+'.EXMOD'),content/(key+'.EXMOD'))
-    response = work/'pack.txt'
-    response.write_text(f'"{content / "*.*"}" "../../../Icarus/Content/*.*"\n',encoding='utf8')
-    output = work/(key+'_P.pak')
-    unreal(root,output,'-Create='+str(response))
-    return output
+    return repack(root,content,work/(key+'_P.pak'),work)
 
 
 def extract_package(root, pak, folder):
@@ -318,7 +375,7 @@ def perform(root, game, request):
         packages = [p for p in files(source) if p.suffix.lower()=='.pak']
         if len(packages)>1:
             raise ValueError('Multiple packages in this library entry.')
-        pak = packages[0] if packages else build(root,source,key,work)
+        pak = clean_package(root,packages[0],work) if packages else build(root,source,key,work)
         with pak.open('rb') as stream:
             stream.seek(max(0,pak.stat().st_size-512))
             if bytes.fromhex('e1126f5a') not in stream.read():

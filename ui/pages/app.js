@@ -1,6 +1,6 @@
 'use strict';
 const find = selector => document.querySelector(selector);
-const tabs = {catalog:'Browse Mods',installed:'Installed Mods',local:'Library'};
+const tabs = {catalog:'Browse Mods',installed:'Installed Mods',local:'Library',map:'Map',cheats:'Cheats'};
 const search = find('#search'), list = find('#items'), panel = find('aside');
 let view='details';
 let data, active = 'catalog', selected, warnings = '';
@@ -229,6 +229,15 @@ function render() {
   find('#filter_toggle').hidden=active!=='catalog';
   find('#favourites').hidden=active!=='catalog';
   if (active!=='catalog') toggleFilters(false);
+  find('main > section').hidden=active==='map'||active==='cheats';
+  find('#atlas').hidden=active!=='map';
+  find('#trainer').hidden=active!=='cheats';
+  if (active==='map') {
+    const frame=find('#atlas iframe');
+    if (!frame.hasAttribute('src')) frame.src='https://pindrop.gg/icarus/map/embed';
+    return;
+  }
+  if (active==='cheats') {syncCheats();return;}
   if (!data) return;
   const term=search.value.toLowerCase().trim();
   let items=displayedItems().filter(item=>[item.name,item.author,item.description].join(' ').toLowerCase().includes(term));
@@ -443,11 +452,70 @@ async function openReadme(item) {
   }
 }
 async function openManager() {await request('manager');await report('Original IMM opened. Refresh the library after making changes.');}
+const notes=[
+  'Elysium · Find Eden Station pads for access to the mission hub.',
+  'Prometheus · Look for the Hammerhead Slug in the swamps.',
+  'Olympus · The Quarrite hunt starts on the base map.',
+  'Styx · Black wolves roam the Arctic.'
+];
+let note_index=0;
+find('#hint').textContent=notes[0];
+find('#next_hint').onclick=()=>{note_index=(note_index+1)%notes.length;find('#hint').textContent=notes[note_index];};
+
+const options_game={
+  build:['Free Build','Remove ingredient and resource costs from recipes.'],
+  workshop:['Free Workshop','Remove research and replication costs.'],
+  biolab:['Free Biolab','Remove Biolab currency costs.'],
+  god:['Godmode','Block damage and reduce survival drain. Re-enter your prospect for starting stats.'],
+  wear:['Unlimited Durability','Prevent tool wear. Re-enter your prospect for starting stats.']
+};
+const switches={};
+let checking_cheats=false;
+async function syncCheats(change={}) {
+  if (active!=='cheats'||checking_cheats) return;
+  checking_cheats=true;
+  const status=find('#session'), connect=find('#connect');
+  let ready=false;
+  try {
+    const result=await request('cheats',change);
+    ready=result.ready;
+    status.textContent=result.message;
+    connect.hidden=!result.install;
+    for (const [key,control] of Object.entries(switches)) {
+      const value=result.states?.[key];
+      control.setAttribute('aria-checked',String(value==='on'));
+      control.textContent=({on:'On',error:'Unavailable',pending:'Pending'})[value]||'Off';
+      control.title=value==='error'?'Game data unavailable. Click to clear and try again.':options_game[key][1];
+    }
+  } catch(error) {status.textContent=error.message;connect.hidden=true;}
+  finally {
+    checking_cheats=false;
+    for (const control of Object.values(switches)) control.disabled=!ready||control.textContent==='Pending';
+  }
+}
+for (const [key,[name,help]] of Object.entries(options_game)) {
+  const row=element('div','',find('#switches'));
+  const copy=element('div','',row);
+  element('strong',name,copy);
+  element('small',help,copy);
+  const toggle=element('button','Off',row);
+  toggle.disabled=true;
+  toggle.setAttribute('role','switch');
+  toggle.setAttribute('aria-label',name);
+  toggle.setAttribute('aria-checked','false');
+  toggle.onclick=()=>syncCheats({toggle:key});
+  switches[key]=toggle;
+}
+find('#connect').onclick=()=>syncCheats({install:true});
+setInterval(()=>syncCheats(),1200);
 for (const [key,label] of Object.entries(tabs)) {
   const tab=element('button','',find('nav'));
   tab.dataset.tab=key;
-  tab.title={catalog:'Discover mods and manage favourites',installed:'Manage packages in the game mods folder',local:'Manage saved mods and share your library'}[key];
-  tab.append(icon(key==='installed'?'files':key),label);
+  tab.disabled=key==='cheats';
+  tab.title={catalog:'Discover mods and manage favourites',installed:'Manage packages in the game mods folder',map:'Explore Icarus maps and points of interest',cheats:'Launch Icarus to use',local:'Manage saved mods and share your library'}[key];
+  tab.append(icon(key==='installed'?'files':key));
+  element('span',label,tab);
+  tab.setAttribute('aria-label',label);
   tab.onclick=()=>{active=key;selected=null;search.value='';list.scrollTop=0;render();};
 }
 find('#packages').onclick=packages;
@@ -504,6 +572,10 @@ function gameState(state) {
   if (!Object.hasOwn(labels,state)) return;
   if (game_state!==state) game_deadline=Date.now()+(state==='starting'?180000:20000);
   game_state=state;
+  const cheats_tab=find('[data-tab="cheats"]');
+  cheats_tab.disabled=state!=='running';
+  cheats_tab.title=cheats_tab.disabled?'Launch Icarus to use':'Manage solo gameplay cheats';
+  if (cheats_tab.disabled && active==='cheats') {active='catalog';render();}
   game_button.disabled=game_pending||state==='starting'||state==='stopping';
   game_button.setAttribute('aria-label',labels[state]);
   game_button.title=state==='running'?'Ask Icarus to close':state==='idle'?'Launch Icarus through Steam':labels[state];
@@ -621,7 +693,7 @@ async function checkMirror(manual) {
       }
       if (result.status==='error') throw Error(result.error);
       if (result.status==='current' || result.status==='deferred') {
-        if (manual && result.status==='current') await report('Louxav IMM 0.0.14 is up to date.');
+        if (manual && result.status==='current') await report('Louxav IMM 0.0.15 is up to date.');
         return;
       }
       await new Promise(resolve=>setTimeout(resolve,650));

@@ -83,3 +83,17 @@ class LibraryTests(unittest.TestCase):
                 self.assertEqual(len(list((root/'RemovedMods').rglob('*.pak*'))),2)
                 with patch.object(api,'ask',return_value=False):
                     self.assertIsNone(api.dispatch(dict(action='install_all',entries=[dict(key='First')])))
+
+class RecipeConflict(unittest.TestCase):
+    def test_only_known_stale_recipes_are_omitted(self):
+        with tempfile.TemporaryDirectory() as temp:
+            folder=Path(temp)
+            path=folder/library.RECIPES
+            path.parent.mkdir(parents=True)
+            path.write_bytes(b'x'*3813692)
+            doc={'fileName':'UnlockTechWithoutMission','Rows':[{'CurrentFile':'Talents-D_Talents.json'}]}
+            self.assertFalse(library.stale_table(folder,doc))
+            with patch.object(library,'STALE_RECIPES',library.hashlib.sha256(path.read_bytes()).hexdigest()):
+                self.assertTrue(library.stale_table(folder,doc))
+                doc['Rows'].append({'CurrentFile':'Crafting-D_ProcessorRecipes.json'})
+                self.assertFalse(library.stale_table(folder,doc))
