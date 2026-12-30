@@ -11,6 +11,9 @@ jobs:
     steps:
       - shell: pwsh
         run: |
+          if (!(Test-Path "${env:ProgramFiles(x86)}\Microsoft\EdgeWebView\Application\*\msedgewebview2.exe")) {
+            choco install webview2-runtime -y --no-progress
+          }
           npm install --ignore-scripts playwright-core@1.55.0
           $url = 'https://github.com/louxavstudios/imm/releases/download/0.0.16'
           curl.exe --retry 8 --retry-all-errors --retry-delay 10 -fsSL "$url/IMM-Setup-0.0.16.exe" -o IMM-Setup-0.0.16.exe
@@ -30,8 +33,14 @@ jobs:
               for p,b in files.items():z.writestr(p,b)
           '@ | python -
           $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS='--remote-debugging-port=9222'
-          $proc=Start-Process "$dest\IMM.exe" -PassThru -WindowStyle Hidden
-          Start-Sleep 6
+          $proc=Start-Process "$dest\IMM.exe" -WorkingDirectory $dest -PassThru -WindowStyle Hidden
+          foreach ($i in 1..25) {
+            Start-Sleep 1
+            if ($proc.HasExited) {throw "App exited $($proc.ExitCode)"}
+            try { $v=Invoke-RestMethod 'http://127.0.0.1:9222/json/version'; if($v.Browser){break} } catch {}
+          }
+          Get-Process IMM,msedgewebview2 -ErrorAction SilentlyContinue | Select-Object Id,Name,MainWindowTitle
+          Start-Sleep 3
           @'
           const {chromium}=require('playwright-core');
           (async()=>{
