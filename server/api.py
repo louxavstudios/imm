@@ -1,7 +1,7 @@
 """EDK entry point. No network listener or browser-facing file API."""
 import ctypes
 import json
-from server import updater, sharing, readme, modfiles
+from server import updater, library, readme, modfiles
 import base64
 import os
 from pathlib import Path
@@ -142,6 +142,8 @@ def ask(text):
 
 def dispatch(request):
     action = request['action']
+    if action == 'can_open_manager':
+        return bool(ctypes.windll.shell32.IsUserAnAdmin())
     if action == 'report':
         message_box(str(request['text'])[:3000], 0x10 if request.get('error') else 0x40)
         return {}
@@ -167,19 +169,31 @@ def dispatch(request):
     if action == 'readme':
         folder = mod_folder(root, request['key']) if request.get('key') else None
         return readme.start_window(folder, request.get('url', ''), request.get('name', 'Readme'))
-    if action == 'download':
-        kind = request['kind']
-        name, url = modfiles.catalog_file(root, request['url'], kind)
-        if kind == 'pak':
-            folder = game_folder(root)
-            if not folder.parent.is_dir():
-                raise ValueError('Icarus Paks folder was not found.')
-            if not ask('Install ' + name + ' directly in the game mods folder?\n\nClose Icarus and original IMM first. Unmerged PAKs may conflict with other mods.'):
+    if action in ('save_mod','install_mod','install_saved','remove_saved','export_zip','import_zip'):
+        if any(not job.done() for job in modfiles.jobs.values()):
+            raise ValueError('Another mod operation is in progress.')
+        if action == 'remove_saved':
+            key = library.component(request['key'])
+            if not ask('Remove '+key+' from your library?\n\nInstalled packages will stay in the game.'):
                 return None
+            task = lambda: 'Recovery copy saved to\n'+library.remove(root,key,SETTINGS.parent/'RemovedLibrary')
+        elif action in ('export_zip','import_zip'):
+            save = action == 'export_zip'
+            path = library.pick(save)
+            if not path:
+                return None
+            if save:
+                task = lambda: f'Exported {library.export_zip(root,path)} library mods.'
+            else:
+                task = lambda: f'Added {library.import_zip(root,path)} mods. Existing entries were kept.'
         else:
-            folder = SETTINGS.parent / 'Downloads'
-            folder.parent.mkdir(parents=True, exist_ok=True)
-        return modfiles.start(folder, name, url, kind)
+            game = None if action == 'save_mod' else game_folder(root)
+            if game and not ask('Install this mod to Icarus?\n\nClose Icarus first. Separate packages that edit the same data tables can conflict.'):
+                return None
+            task = lambda: library.perform(root,game,request)
+        modfiles.jobs.clear()
+        modfiles.jobs['library'] = modfiles.executor.submit(task)
+        return 'library'
     if action == 'remove_package':
         folder = game_folder(root)
         name = modfiles.package(folder, request['name']).name
@@ -187,8 +201,6 @@ def dispatch(request):
         if not ask('Remove ' + name + ' from the game mods folder?\n\nClose Icarus and original IMM first. The file will be moved to a recovery folder.' + warning):
             return None
         return modfiles.remove(folder, name, SETTINGS.parent / 'RemovedMods')
-    if action == 'config':
-        return sharing.transfer(root, request)
     if action == 'library':
         return snapshot(root)
     if action in ('version', 'updates'):
@@ -210,6 +222,8 @@ def dispatch(request):
     elif action == 'game':
         os.startfile('steam://rungameid/1149460')
     elif action == 'manager':
+        if not ctypes.windll.shell32.IsUserAnAdmin():
+            raise ValueError('Original IMM requires administrator privileges.')
         if powershell(root, "if (Get-Process IcarusModManager -ErrorAction SilentlyContinue) { 'running' }"):
             raise ValueError('IMM is already running. Switch to its window.')
         subprocess.Popen([str(root / EXE)], cwd=root)

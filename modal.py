@@ -71,4 +71,10 @@ def patch_edk(source):
             '        CloseHandle(immModalThread);\n'
             '    }\n'
             '    PyEval_RestoreThread(_pyThreadState);')
+    # Register WebView initialization scripts before the first navigation.
+    start = source.index('    if (useSplash) {')
+    end = source.index('    // 3. Create the JS', start)
+    navigation = source[start:end]
+    source = source[:start] + source[end:]
+    replace('    // 4. Run loop', navigation + '    // 4. Run loop')
     return source

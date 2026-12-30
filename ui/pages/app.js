@@ -1,8 +1,8 @@
 'use strict';
 const find = selector => document.querySelector(selector);
-const tabs = {catalog:'Browse Mods',local:'Library'};
+const tabs = {catalog:'Browse Mods',installed:'Installed Mods',local:'Library'};
 const search = find('#search'), list = find('#items'), panel = find('aside');
-let config, preview, view='details';
+let view='details';
 let data, active = 'catalog', selected, warnings = '';
 let filters_open=false;
 const filter_values=Object.fromEntries(Object.keys(catalog_fields).map(key=>[key,new Set()]));
@@ -107,7 +107,7 @@ function details() {
   const item=selected;
   if (!item) {
     element('h2','No mods to show',panel);
-    element('p',search.value?'Try another title or author.':'Refresh after adding mods in the original IMM.',panel);
+    element('p',search.value?'Try another title or author.':active==='installed'?'Install a mod from Browse Mods or Library.':'Find a mod in Browse Mods.',panel);
     return;
   }
   const identity=element('div','',panel);
@@ -129,18 +129,11 @@ function details() {
     element('p',item.package.name+' · '+(item.package.size/1048576).toFixed(2)+' MB',panel);
     return;
   }
-  if (item.key) button(row,'Open extracted files ↗',()=>request('folder',{key:item.key}),true);
-  for (const [type,href] of Object.entries(item.downloads||{})) {
-    const caption=type==='pak'?'Install PAK':'Download '+type.toUpperCase();
-    const control=button(row,caption,async()=>{
-      control.disabled=true;
-      control.textContent='Downloading…';
-      try {await downloadMod(type,href);}
-      finally {control.disabled=false;control.textContent=caption;}
-    },!row.children.length);
-  }
+  const saved=Boolean(item.key);
+  const available=saved||Object.keys(item.downloads||{}).length>0;
+  button(row,saved?'Remove from library':'Add to library',()=>modAction(saved?'remove_saved':'save_mod',item)).disabled=!available;
+  button(row,'Install to game',()=>modAction(saved?'install_saved':'install_mod',item),true).disabled=!available;
   if (item.localReadme || githubUrl(item.readme)) button(row,'Readme',()=>openReadme(item));
-  if (!item.key) button(row,'Open IMM to import ↗',openManager);
   element('h3','Description',panel);
   element('p',item.description || 'No description provided by the author.',panel);
   const info=element('dl','',panel);
@@ -178,25 +171,29 @@ function packageItems() {
   });
 }
 function displayedItems() {
-  return active==='local'?[...packageItems(),...data.local]:data.catalog;
+  return active==='installed'?packageItems():active==='local'?data.local.filter(item=>item.key!=='IMM_Merged_Mod'):data.catalog;
 }
-let downloading=false;
-async function downloadMod(kind,url) {
-  if (downloading) return report('A mod download is already running.');
-  downloading=true;
+let busy=false;
+async function modAction(action,item={}) {
+  if (busy) return report('Another mod operation is in progress.');
+  const order=action==='save_mod'?['exmodz','exmod','pak','zip']:['pak','exmodz','exmod','zip'];
+  const kind=order.find(type=>item.downloads?.[type]);
+  busy=true;
+  const buttons=[...panel.querySelectorAll('.actions button:not(:disabled)')];
   try {
-    const id=await request('download',{kind,url});
+    const id=await request(action,{key:item.key,kind,url:item.downloads?.[kind]});
     if (!id) return;
+    buttons.forEach(control=>control.disabled=true);
     while (true) {
       const result=await request('download_status',{id});
       if (result) {
         await refresh();
-        await report(result.installed?'Installed '+result.name+'.':'Downloaded '+result.name+' to:\n'+result.path+'\n\nImport this file using original IMM.');
+        await report(result);
         return;
       }
-      await new Promise(resolve=>setTimeout(resolve,300));
+      await new Promise(resolve=>setTimeout(resolve,250));
     }
-  } finally {downloading=false;}
+  } finally {busy=false;buttons.forEach(control=>control.disabled=false);}
 }
 async function removePackage(item) {
   const path=await request('remove_package',{name:item.name});
@@ -207,6 +204,7 @@ async function removePackage(item) {
 function render() {
   for (const tab of find('nav').children) tab.setAttribute('aria-pressed',tab.dataset.tab===active);
   find('#share').hidden=active!=='local';
+  if (active!=='local') toggleZip(false);
   find('#title').textContent=tabs[active];
   find('#filter_toggle').hidden=active!=='catalog';
   if (active!=='catalog') toggleFilters(false);
@@ -218,7 +216,7 @@ function render() {
   find('#summary').textContent=items.length;
   positionFilters();
   list.replaceChildren();
-  if (!items.length) element('p',active==='catalog'?'No matching mods.':term?'No matches.':'Your library is empty.',list);
+  if (!items.length) element('p',active==='catalog'?'No matching mods.':term?'No matches.':active==='installed'?'No installed mods.':'Your library is empty.',list);
   const rows=document.createDocumentFragment();
   for (const item of items) {
     const entry=element('button','',rows);
@@ -229,7 +227,7 @@ function render() {
     element('b',item.name,info);
     element('small',meta(item),info);
     if (item.local_version!==undefined && !item.package) element('em',item.local_version===item.version?'In library':'Version differs',entry);
-    if (item.key && config?.mods.some(mod=>sameMod(mod,item))) element('em','Selected',entry);
+
     entry.onclick=()=>{
       list.querySelector('[aria-pressed=true]')?.setAttribute('aria-pressed','false');
       entry.setAttribute('aria-pressed','true');
@@ -239,9 +237,6 @@ function render() {
   }
   list.append(rows);
   details();
-}
-function sameMod(a,b) {
-  return a.name.toLowerCase()===b.name.toLowerCase() && (a.author||'').toLowerCase()===(b.author||'').toLowerCase();
 }
 function line(name,subtitle) {
   const row=element('div','',panel);
@@ -272,96 +267,11 @@ function packages() {
   }
   if (!data.packages.length) element('p','No PAK files found.',panel);
 }
-function makeConfig(items,options=[]) {
-  return {format:'louxav-imm/1',mods:items.map(({name,author='',version=''})=>({name,author,version})),options};
-}
-function transfer(mode) {
-  return request('config',{mode,config:preview});
-}
-function selectable() {
-  return data.local.filter(item=>item.key!=='IMM_Merged_Mod');
-}
-function sharing(reset=false) {
-  if (!data) return;
-  if (reset) preview=config?structuredClone(config):makeConfig(selectable());
-  view='sharing';
-  const top=reset?0:panel.scrollTop;
-  panel.replaceChildren();
-  element('h2','Mod configuration',panel);
-  element('p','Share a list of mods in order. Applying it saves your selection here. Install and merge the actual files in original IMM.',panel);
-  const imports=group();
-  for (const [mode,label] of [['paste','Paste from clipboard'],['open','Import .txt']])
-    button(imports,label,async()=>{
-      const incoming=await transfer(mode);
-      if (!incoming) return;
-      preview=incoming;
-      sharing();
-      panel.scrollTop=0;
-      await report('Configuration imported. Review missing mods and versions, then apply to save the selection.');
-    });
-  const exports=group();
-  button(exports,'Copy to clipboard',async()=>{await transfer('copy');await report('Configuration copied to the clipboard.');});
-  button(exports,'Export .txt',async()=>{if (await transfer('save')) await report('Configuration exported.');});
-  const options=group();
-  button(options,'All mods',()=>{preview=makeConfig(selectable());sharing();});
-  button(options,'Clear',()=>{preview=makeConfig([]);sharing();});
-  if (data.merged.length) button(options,'Use last merge',()=>{
-    const options=data.merged.filter(mod=>mod.name.startsWith('MergeOption-')).map(mod=>mod.name);
-    preview=makeConfig(data.merged.filter(mod=>!options.includes(mod.name)),options);
-    sharing();
-  });
-  const matched=preview.mods.map(mod=>data.local.find(item=>sameMod(mod,item)));
-  const missing=matched.filter(item=>!item).length;
-  element('h3',preview.mods.length+' selected · '+missing+' missing',panel);
-  const actions=group();
-  button(actions,'Apply selection',async()=>{
-    config=await transfer('apply');
-    render();
-    sharing(true);
-    await report('Selection saved. '+missing+' missing from this library.');
-  },true).disabled=!preview.mods.length;
-  button(actions,'Back to details',details);
-  preview.mods.forEach((mod,index)=>{
-    const item=matched[index];
-    const status=!item?'Missing':item.missing?'Metadata missing':mod.version && mod.version!==item.version?
-      'Local version '+(item.version||'unknown'):'In library';
-    const row=line((index+1)+'. '+mod.name,meta(mod)+' · '+status);
-    if (!item || status.startsWith('Local version')) {
-      const match=data.catalog.find(other=>sameMod(other,mod));
-      if (match?.url) link(row,'EXMODZ',match.url);
-      else if (match?.downloads) {
-        const first=Object.entries(match.downloads)[0];
-        if (first) link(row,first[0].toUpperCase(),first[1]);
-      }
-    }
-    if (index) button(row,'↑',()=>{
-      preview.mods.splice(index-1,0,preview.mods.splice(index,1)[0]);
-      sharing();
-    }).title='Move up';
-    button(row,'Remove',()=>{preview.mods.splice(index,1);sharing();});
-  });
-  if (preview.options.length) {
-    element('h3','Merge options',panel);
-    element('p',preview.options.join('\n'),panel);
-  }
-  const overlaps=sharedFiles(matched.filter(Boolean));
-  if (overlaps.length) element('p','Shared files\n'+overlaps.map(x=>x.file).join('\n'),panel);
-  const remaining=selectable().filter(item=>!preview.mods.some(mod=>sameMod(mod,item)));
-  if (remaining.length) element('h3','Other library mods',panel);
-  for (const item of remaining) button(line(item.name,meta(item)),'Add',()=>{
-    preview.mods.push(makeConfig([item]).mods[0]);
-    sharing();
-  });
-  panel.scrollTop=top;
-}
 async function refresh(manual=false) {
   const previous_warnings=warnings;
   const next=await request('library');
   data=next;
   warnings=data.warnings.join(' · ');
-  config=null;
-  try {config=await request('config',{mode:'load'});}
-  catch(error) {warnings=[warnings,error.message].filter(Boolean).join(' · ');}
   populateFilters();
   selected=displayedItems().find(item=>selected?.package?item.package?.name===selected.package.name:!item.package&&item.name===selected?.name&&item.author===selected?.author);
   render();
@@ -499,6 +409,13 @@ async function openReadme(item) {
   let id;
   try {
     id=await request('readme',{key:item.key,url:item.readme,name:item.name});
+    if (typeof window.openModal!=='function' && typeof window._openModalNative==='function') {
+      window.openModal=name=>new Promise(resolve=>{
+        window.__esd_resolveModal=resolve;
+        window._openModalNative(name);
+      });
+    }
+    if (typeof window.openModal!=='function') throw Error('The Readme window could not initialize. Restart IMM.');
     const result=await window.openModal('readme');
     if (result?.error) throw Error(result.error);
   } finally {
@@ -510,15 +427,35 @@ async function openManager() {await request('manager');await report('Original IM
 for (const [key,label] of Object.entries(tabs)) {
   const tab=element('button','',find('nav'));
   tab.dataset.tab=key;
-  tab.append(icon(key),label);
+  tab.append(icon(key==='installed'?'files':key),label);
   tab.onclick=()=>{active=key;selected=null;search.value='';list.scrollTop=0;render();};
 }
 find('#packages').onclick=packages;
-find('#share').onclick=()=>sharing(true);
+const share=find('#share'), zip_menu=find('#zip_menu');
+function toggleZip(open) {
+  zip_menu.hidden=!open;
+  share.setAttribute('aria-expanded',String(open));
+  if (open) {
+    toggleMenu(false);
+    const box=share.getBoundingClientRect();
+    zip_menu.style.top=box.bottom+5+'px';
+    zip_menu.style.left=Math.max(8,box.right-zip_menu.offsetWidth)+'px';
+  }
+}
+share.onclick=()=>toggleZip(zip_menu.hidden);
+for (const action of ['import_zip','export_zip']) find('#'+action).onclick=safely(async()=>{
+  toggleZip(false);
+  await modAction(action);
+});
+document.addEventListener('pointerdown',event=>{if (!event.target.closest('#share,#zip_menu')) toggleZip(false);});
+window.addEventListener('resize',()=>toggleZip(false));
+request('can_open_manager').then(allowed=>find('#manager').hidden=allowed!==true).catch(()=>{});
+
 search.oninput=()=>{active='catalog';list.scrollTop=0;render();};
 document.onkeydown=event=>{
   if (event.key==='Escape') {
-    if (filters_open) {toggleFilters(false);filter_toggle.focus();}
+    if (!zip_menu.hidden) {toggleZip(false);share.focus();}
+    else if (filters_open) {toggleFilters(false);filter_toggle.focus();}
     else if (!menu.hidden) {toggleMenu(false);find('#help').focus();}
   }
   if (event.key==='/' && !filters_open && document.activeElement!==search) {event.preventDefault();search.focus();}
@@ -526,7 +463,6 @@ document.onkeydown=event=>{
 render();
 find('#choose').onclick=safely(async()=>{
   if (await request('choose')) {
-    config=null;preview=null;
     data=null;
     latest_only=true;
     list.replaceChildren();
@@ -537,7 +473,7 @@ find('#choose').onclick=safely(async()=>{
 find('#refresh').onclick=safely(async()=>{
   const previous=view;
   await refresh(true);
-  if (previous==='sharing') sharing();
+
   if (previous==='packages') packages();
 });
 find('#manager').onclick=safely(openManager);
@@ -604,7 +540,7 @@ async function checkMirror(manual) {
       }
       if (result.status==='error') throw Error(result.error);
       if (result.status==='current' || result.status==='deferred') {
-        if (manual && result.status==='current') await report('Louxav IMM 0.0.9 is up to date.');
+        if (manual && result.status==='current') await report('Louxav IMM 0.0.10 is up to date.');
         return;
       }
       await new Promise(resolve=>setTimeout(resolve,650));

@@ -18,16 +18,17 @@
 <button id="close" data-icon="close" title="Close" aria-label="Close"></button>
 </div></div>
 <div id="menu" hidden>
-<strong>Louxav IMM · 0.0.9</strong>
+<strong>Louxav IMM · 0.0.10</strong>
 <button id="mirror" data-icon="update">Check for app updates</button>
 <a id="releases" data-icon="external" href="https://github.com/louxavstudios/imm/releases/latest" target="_blank" rel="noopener noreferrer">View releases</a>
 <hr><strong>Original IMM</strong>
 <button id="version" data-icon="info">Check installed version</button>
 <button id="choose" data-icon="folder">Locate IMM…</button>
 <button id="updates" data-icon="update">Check original IMM for updates</button>
-<button id="manager" data-icon="external">Open original IMM</button>
+<button id="manager" hidden data-icon="external">Open original IMM</button>
 <button id="packages" data-icon="files">Manage game files</button>
 </div>
+<div id="zip_menu" hidden><button id="import_zip">Import from .zip</button><button id="export_zip">Export to .zip</button></div>
 <main>
 
 <section>
@@ -38,7 +39,7 @@
 <div class="filter_head"><strong>Sort / Filter</strong><button id="reset_filters">Reset all</button></div>
 <div id="filter_categories"></div>
 </div>
-<button id="share" data-icon="share" hidden title="Import or export a mod configuration">Import / Export</button>
+<button id="share" data-icon="share" hidden aria-expanded="false" aria-controls="zip_menu" title="Import or export the library">Import / Export</button>
 </div>
 <div id="items"></div>
 </div>

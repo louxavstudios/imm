@@ -14,17 +14,16 @@ Built with [EDK by Ecxo Interactive](https://github.com/ecxogames/edk).
 
 Requires 64-bit Windows and Microsoft Edge WebView2 Runtime. No GitHub account, sign-in, or separate programming tools are necessary. The installer is unsigned, so Windows may display a security warning.
 
-## Features
+## Managing mods
 
-- Browse and search mods with thumbnails, descriptions and separate draggable readme windows.
-- Sort and filter by author, version, compatibility and file format from the Browse Mods list header. The newest compatibility week is selected first.
-- Install catalog PAKs directly, and remove installed game packages from the Library. Removed files are kept in a recovery folder.
-- Download EXMOD, EXMODZ and ZIP files for importing into original IMM.
-- Share mod lists with friends using a text file or the clipboard.
-- Launch Icarus directly.
-- Check for new IMM versions automatically.
+- **Browse Mods** lets you add a mod to your library or install it straight into Icarus.
+- **Installed Mods** lists the game’s PAK files. You can disable, enable or remove a package without losing the saved mod.
+- **Library** holds your extracted mods. Install one later or remove it from the library without changing the game.
+- **Import / Export** in Library shares the saved mods as a ZIP. Imports keep existing entries with the same folder name.
 
-To import EXMOD/EXMODZ, merge mods and refresh the original mod database, use **Help → Open original IMM**. Shared mod lists help you find missing mods and compare versions.
+Close Icarus before installing. Mods that change the same game tables may conflict. A merged PAK is managed as one package.
+
+You can install supported mods without opening original IMM. Keep its folder for the catalog, settings, UnrealPak and extracted game data. Use the original tools to refresh those files after game updates.
 
 ## Updates
 

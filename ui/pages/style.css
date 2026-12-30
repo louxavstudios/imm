@@ -104,3 +104,8 @@ img.placeholder{object-fit:cover}
 .filter_tools{display:flex;align-items:center;justify-content:space-between;margin-bottom:4px;min-height:23px}
 .filter_tools small{font-size:11px}
 .filter_tools button{padding:4px 5px;font-size:11px}
+
+#zip_menu{position:fixed;z-index:7;width:185px;padding:6px;background:#222;border:1px solid #414141;border-radius:12px;box-shadow:0 12px 36px #0009}
+#zip_menu button{display:flex;width:100%;justify-content:start;font-size:13px}
+@media(max-width:1060px){#game span,kbd{display:none}nav button{padding:0 8px}#controls button{width:32px}}
+@media(max-width:800px){nav svg,label svg{display:none}nav button{padding:0 5px;font-size:12px}#drag{flex-basis:10px}#titlebar{gap:2px;padding-left:4px}#controls button{width:25px}#titlebar label{width:18vw}}

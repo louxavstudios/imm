@@ -20,7 +20,7 @@ async function testLayout() {
       const config={mods:[{name:'Better mining',author:'Example',version:'1.0'},{name:'Missing mod',author:'B'}],options:[]};
       window.reports=[];
       window.reader_calls=[];
-      window.openModal=name=>new Promise(resolve=>{window.reader_calls.push(name);window.closeReader=resolve;});
+      window._openModalNative=name=>{window.reader_calls.push(name);window.closeReader=window.__esd_resolveModal;};
       window.mod_requests=[];
       window.installed=[];
       window.download_result=null;
@@ -28,31 +28,32 @@ async function testLayout() {
         if (req.action==='report') window.reports.push(req.text);
         if (req.action==='readme') {window.reader_calls.push(req.name);return {result:'fixture'};}
         if (req.action==='readme_end') {window.reader_calls.push(req.id);return {result:null};}
-        if (req.action==='download') {
+        if (req.action==='install_mod' || req.action==='install_saved') {
           window.mod_requests.push(req);
           window.installed=[{name:'mining.pak',size:4096,modified:0,disabled:false}];
           return {result:'download_fixture'};
         }
-        if (req.action==='download_status') return {result:{name:'mining.pak',installed:true}};
+        if (req.action==='download_status') return {result:'Installed mining.pak.'};
         if (req.action==='remove_package') {
           window.mod_requests.push(req);window.installed=[];
           return {result:'C:/Recovery/mining.pak'};
         }
         if (req.action==='readme_status') return {result:{text:'# Instructions\n\n**Steps**\n- Start\n\n<img src=x onerror=alert(1)>',source:'README.md'}};
+        if (req.action==='can_open_manager') return {result:false};
         if (req.action==='manager') return {error:'IMM is already running. Switch to its window.'};
         return {result:req.action==='library'?{...library,packages:window.installed}:req.action==='config'?
         (req.mode==='paste'?config:req.mode==='apply'?req.config:null):{status:'current',installed:'2.5.2',latest:'2.5.2'}};};
     });
     await page.goto(pathToFileURL(resolve('ui/pages/index.html')).href);
     await page.waitForSelector('.item');
-    assert.equal(await page.locator('nav button').count(),2);
+    assert.equal(await page.locator('nav button').count(),3);
     assert.equal(await page.locator('.item').count(),1);
     assert((await page.locator('.item').first().innerText()).includes('Better mining'));
     assert.equal(await page.locator('#titlebar #filter_toggle').count(),0);
     assert.equal(await page.locator('#left > .toolbar > #filter_toggle').count(),1);
     for(const width of [1200,850,640]) {
       await page.setViewportSize({width,height:700});
-      for(const tab of ['catalog','local']) {
+      for(const tab of ['catalog','installed','local']) {
         await page.click('[data-tab="'+tab+'"]');
         await page.waitForFunction(()=>[...document.querySelectorAll("img")].every(img=>img.complete && img.naturalWidth>0));
         assert(await page.evaluate(()=>{
@@ -80,15 +81,15 @@ async function testLayout() {
       }
     }
     await page.click('#share');
-    await page.getByText('Paste from clipboard').click();
-    await page.getByText('2 selected · 1 missing').waitFor();
-    assert((await page.locator('aside').innerText()).includes('Local version 2.0'));
-    await page.getByText('Apply selection').click();
-    await page.waitForFunction(()=>window.reports.some(text=>text.startsWith('Selection saved.')));
+    assert(await page.isVisible('#import_zip'));
+    assert(await page.isVisible('#export_zip'));
+    await page.keyboard.press('Escape');
+    assert(await page.getByText('Remove from library',{exact:true}).isVisible());
+    assert(await page.getByText('Install to game',{exact:true}).isVisible());
     await page.click('#help');
-    await page.click('#manager');
-    await page.waitForFunction(()=>window.reports.some(text=>text.startsWith('IMM is already running')));
+    assert(!(await page.isVisible('#manager')));
     await page.click('[data-tab="catalog"]');
+    assert(await page.getByText('Add to library',{exact:true}).isVisible());
     const panel_before=await page.locator('#items').boundingBox();
     await page.click('#filter_toggle');
     assert(await page.isVisible('#filters'));
@@ -132,9 +133,11 @@ async function testLayout() {
     await page.click('#reset_filters');
     assert.equal(await page.locator('.item').count(),1);
     await page.keyboard.press('Escape');
-    await page.getByRole('button',{name:'Install PAK',exact:true}).click();
+    await page.getByRole('button',{name:'Install to game',exact:true}).click();
     await page.waitForFunction(()=>window.reports.some(text=>text.startsWith('Installed mining.pak')));
     await page.click('[data-tab="local"]');
+    assert.equal(await page.locator('.item').count(),1);
+    await page.click('[data-tab="installed"]');
     assert(!(await page.isVisible('#filter_toggle')));
     assert(!(await page.isVisible('#filters')));
     await page.locator('.item').filter({hasText:'Installed'}).click();
@@ -147,7 +150,7 @@ async function testLayout() {
     assert(await page.isVisible('#choose'));
     await page.keyboard.press('Escape');
     assert(!(await page.isVisible('#choose')));
-    assert(await page.evaluate(()=>document.querySelectorAll('#titlebar svg path').length===9 &&
+    assert(await page.evaluate(()=>document.querySelectorAll('#titlebar svg path').length===10 &&
       [...document.querySelectorAll('nav button')].every(el=>getComputedStyle(el).borderTopWidth==='0px')));
     await page.evaluate(()=>window.reports.length=0);
     for (const control of ['version','updates','mirror']) {
@@ -155,7 +158,7 @@ async function testLayout() {
       await page.click('#'+control);
     }
     assert.deepEqual(await page.evaluate(()=>window.reports),[
-      'Original IMM\nInstalled version 2.5.2','Original IMM 2.5.2 is up to date.','Louxav IMM 0.0.9 is up to date.'
+      'Original IMM\nInstalled version 2.5.2','Original IMM 2.5.2 is up to date.','Louxav IMM 0.0.10 is up to date.'
     ]);
     assert.deepEqual(errors,[]);
     // Exercise the exact modal template and renderer that the EDK builder embeds.
