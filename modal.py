@@ -104,6 +104,7 @@ def patch_edk(source):
                     mapRect.left,mapRect.top,mapRect.right,mapRect.bottom,
                     hwnd,nullptr,GetModuleHandle(nullptr),nullptr);
                 if (mapHost) {
+                    SetPropW(mapHost,L"IMM_Atlas",reinterpret_cast<HANDLE>(1));
                     auto next = std::make_unique<webview::webview>(false,&mapHost);
                     if (next->imm_resize_map(true)) {
                         atlas=std::move(next);

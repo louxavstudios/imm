@@ -11,7 +11,7 @@ from modal import compile_readme, patch_edk
 ROOT = Path(__file__).resolve().parent
 SDK = ROOT / 'sdk'
 REV = 'c0b09d61cab179feecb1cb166ed3cccb740d5ad0'
-NAME = 'IMM-Setup-0.0.16'
+NAME = 'IMM-Setup-0.0.17'
 subprocess.run(['pwsh', '-NoProfile', '-File', str(ROOT / 'artwork.ps1')], check=True)
 subprocess.run(['pwsh', '-NoProfile', '-File', str(ROOT / 'icon.ps1')], check=True)
 if not SDK.exists():
@@ -55,6 +55,13 @@ if 'imm_resize_map' not in engine:
   }
 """ + marker)
     engine = engine.replace('    embed(m_window, debug, cb);','    if (!embed(m_window, debug, cb)) return;')
+    rule = '      if (web_url && !local_app) {'
+    if engine.count(rule) != 1:
+        raise RuntimeError('Unexpected EDK navigation policy.')
+    engine = engine.replace(rule, """      const bool atlas = GetPropW(m_window,L"IMM_Atlas") != nullptr;
+      if (atlas && target.rfind(L"https://pindrop.gg/icarus/", 0) != 0) {
+        args->put_Cancel(TRUE);
+      } else if (!atlas && web_url && !local_app) {""")
     header.write_text(engine,encoding='utf8')
 main.write_text(source, encoding='utf8')
 reader = SDK / 'ui/modals/readme.html'
