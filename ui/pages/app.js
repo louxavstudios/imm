@@ -670,14 +670,35 @@ item_search.placeholder='Search items or deployables';
 item_search.setAttribute('aria-label','Search items or deployables');
 const item_results=element('div','',item_menu);
 let item_list=[],giving=false;
+const item_favourites=new Set();
 const item_aliases={Uranium_Raw:'uranium ore',Uranium_Rod:'uranium rods'};
 function showItems(){
   const words=item_search.value.toLowerCase().trim().split(/\s+/);
   const rows=document.createDocumentFragment();
+  const others=document.createDocumentFragment();
   for(const [key,name] of item_list){
     const text=(name+' '+key.replaceAll('_',' ')+' '+key+' '+(item_aliases[key]||'')).toLowerCase();
     if(!words.every(word=>text.includes(word)||(word.length>3&&word.endsWith('s')&&text.includes(word.slice(0,-1)))))continue;
-    const button=element('button',name,rows);
+    const on=item_favourites.has(key);
+    const row=element('div','',on?rows:others);
+    row.className='gift_row';
+    const button=element('button',name,row);
+    const star=element('button','',row);
+    star.className='star';
+    star.append(icon('star'));
+    star.title=on?'Remove from favourites':'Add to favourites';
+    star.setAttribute('aria-pressed',String(on));
+    star.setAttribute('aria-label',star.title+' · '+name+' · '+key);
+    star.onclick=safely(async()=>{
+      star.disabled=true;
+      try{
+        await request('item_favourite',{id:key,on:!on});
+        if(on)item_favourites.delete(key);
+        else item_favourites.add(key);
+        showItems();
+        if(!item_menu.hidden)item_search.focus();
+      }finally{star.disabled=false;}
+    });
     button.title=name+' · '+key;
     element('small',key==='Uranium_Raw'?'Uranium Ore · '+key:key,button);
     button.onclick=safely(async()=>{
@@ -691,6 +712,7 @@ function showItems(){
       }finally{giving=false;syncCheats();}
     });
   }
+  rows.append(others);
   if(!rows.childElementCount)element('p','No matching items.',rows);
   item_results.replaceChildren(rows);
   item_results.scrollTop=0;
@@ -704,7 +726,10 @@ item_button.onclick=safely(async()=>{
   item_search.focus();
   item_results.textContent='Loading items…';
   try{
-    item_list=Object.entries(await request('items')).sort((a,b)=>a[1].localeCompare(b[1])||a[0].length-b[0].length);
+    const result=await request('items');
+    item_favourites.clear();
+    for(const key of result.favourites)item_favourites.add(key);
+    item_list=Object.entries(result.items).sort((a,b)=>a[1].localeCompare(b[1])||a[0].length-b[0].length);
     showItems();
   }catch(error){closeWalletMenu();throw error;}
 });
@@ -924,7 +949,7 @@ async function checkMirror(manual) {
       }
       if (result.status==='error') throw Error(result.error);
       if (result.status==='current' || result.status==='deferred') {
-        if (manual && result.status==='current') await report('Louxav IMM 0.0.27 is up to date.');
+        if (manual && result.status==='current') await report('Louxav IMM 0.0.28 is up to date.');
         return;
       }
       await new Promise(resolve=>setTimeout(resolve,650));

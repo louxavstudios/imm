@@ -190,11 +190,12 @@ def batch(root, folder, install, entries):
 
 def dispatch(request):
     action = request['action']
-    if action == 'favourite':
+    if action in ('favourite','item_favourite'):
+        group='item_favourites' if action=='item_favourite' else 'favourites'
         info=preferences()
-        favourites=set(info.get('favourites',[]))
+        favourites=set(info.get(group,[]))
         (favourites.add if request['on'] else favourites.discard)(request['id'])
-        info['favourites']=sorted(favourites)
+        info[group]=sorted(favourites)
         save_preferences(info)
         return True
     if action == 'setup':
@@ -275,7 +276,7 @@ def dispatch(request):
         if game_control.state(content) != 'running':
             raise ValueError('Launch Icarus to use')
         if action=='items':
-            return cheats.items(root)
+            return dict(items=cheats.items(root),favourites=preferences().get('item_favourites',[]))
         if action=='give_item':
             return cheats.give(root,content,request['item'])
         return cheats.control(content, request)

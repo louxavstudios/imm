@@ -201,3 +201,8 @@ img.placeholder{object-fit:cover}
 #item_menu>div{overflow:auto;min-height:0}
 #item_menu small{display:block;color:#aaa;text-overflow:ellipsis;overflow:hidden;margin-top:3px}
 #item_menu p{padding:10px;color:#bbb}
+
+.gift_row{display:flex;align-items:center;border-radius:6px}
+.gift_row:hover,.gift_row:focus-within{background:#393939}
+#item_menu .gift_row button{min-width:0;background:transparent}
+#item_menu .star{display:flex;align-items:center;justify-content:center;width:32px;padding:0}
