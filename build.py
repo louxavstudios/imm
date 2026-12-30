@@ -6,11 +6,12 @@ import subprocess
 import sys
 import zipfile
 from installer import enable_relaunch
+from modal import compile_readme, patch_edk
 
 ROOT = Path(__file__).resolve().parent
 SDK = ROOT / 'sdk'
 REV = 'c0b09d61cab179feecb1cb166ed3cccb740d5ad0'
-NAME = 'IMM-Setup-0.0.8'
+NAME = 'IMM-Setup-0.0.9'
 subprocess.run(['pwsh', '-NoProfile', '-File', str(ROOT / 'artwork.ps1')], check=True)
 subprocess.run(['pwsh', '-NoProfile', '-File', str(ROOT / 'icon.ps1')], check=True)
 if not SDK.exists():
@@ -37,6 +38,11 @@ shutil.copyfile(ROOT / 'properties.config', SDK / 'properties.config')
 # Start Menu shortcuts may start with a different working directory.
 main = SDK / 'engine/main.cpp'
 source = main.read_text(encoding='utf8')
+source = patch_edk(source)
+main.write_text(source, encoding='utf8')
+reader = SDK / 'ui/modals/readme.html'
+reader.write_text(compile_readme(reader.read_text(encoding='utf8'),
+                                 (ROOT / 'ui/pages/readme.js').read_text(encoding='utf8')), encoding='utf8')
 if 'IMM_DESKTOP_STARTUP' not in source:
     source = source.replace('int main() {', r'''int main() {
     // IMM_DESKTOP_STARTUP
@@ -74,10 +80,11 @@ enable_relaunch(dist / 'installer.iss')
 subprocess.run([build.find_inno_setup(), str(dist / 'installer.iss')], check=True)
 assert (dist / (NAME + '.exe')).read_bytes()[:2] == b'MZ'
 with zipfile.ZipFile(dist / 'Standalone/app.pak') as pak:
-    for name in ('server/__init__.py', 'server/api.py', 'server/updater.py', 'server/sharing.py', 'server/readme.py', 'ui/pages/missing.jpg', 'ui/pages/index.html',
-                 'ui/pages/icons.js', 'ui/pages/material-license.txt', 'ui/pages/readme.js', 'ui/pages/model.js', 'ui/pages/app.js', 'ui/pages/style.css'):
+    for name in ('server/__init__.py', 'server/api.py', 'server/updater.py', 'server/sharing.py', 'server/readme.py', 'server/modfiles.py', 'ui/pages/missing.jpg', 'ui/pages/index.html',
+                 'ui/modals/readme.html', 'ui/modals/properties.config', 'ui/pages/icons.js', 'ui/pages/material-license.txt', 'ui/pages/readme.js', 'ui/pages/model.js', 'ui/pages/app.js', 'ui/pages/style.css'):
         assert pak.read(name), name
     assert b'invokeBridge' in pak.read('ui/pages/app.js')
+    assert b'function markdown' in pak.read('ui/modals/readme.html')
 subprocess.run([str(dist / 'Standalone/python.exe'), '-c',
                 "import sys; sys.path.insert(0,'app.pak'); from server import api; "
                 "assert 'error' in api.handle_message('{}')"], cwd=dist / 'Standalone', check=True)

@@ -76,7 +76,16 @@ function choices(items,field) {
   const values=new Map();
   for (const item of items) for (const value of [catalog_fields[field](item)].flat())
     if (!values.has(value.toLowerCase())) values.set(value.toLowerCase(),value);
-  return [...values.values()].sort(compare);
+  const numeric=field==='version'||field==='compatibility';
+  return [...values.values()].sort((a,b)=>{
+    if (!numeric) return compare(a,b);
+    const has_number=value=>/\d/.test(value);
+    return Number(has_number(b))-Number(has_number(a)) || (has_number(a)?compare(b,a):compare(a,b));
+  });
+}
+
+function latestCompatibility(items) {
+  return choices(items,'compatibility').find(value=>/^w\d+$/.test(value));
 }
 
 function filterCatalog(items,filters,sorts=[]) {
@@ -94,4 +103,4 @@ function filterCatalog(items,filters,sorts=[]) {
   });
 }
 
-if (typeof module !== 'undefined') module.exports = {parseLibrary, sharedFiles, compatibilityLabel, choices, filterCatalog};
+if (typeof module !== 'undefined') module.exports = {parseLibrary, sharedFiles, compatibilityLabel, choices, latestCompatibility, filterCatalog};

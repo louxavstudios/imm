@@ -86,3 +86,29 @@ def status(key):
         return None
     del jobs[key]
     return job.result()
+
+window_request = None
+
+
+def start_window(folder, address, name):
+    global window_request
+    if window_request is not None:
+        raise ValueError('Close the previous readme window first.')
+    key = start(folder, address)
+    window_request = dict(id=key, name=str(name or 'Readme')[:300])
+    return key
+
+
+def window_info():
+    if window_request is None:
+        raise ValueError('No readme is selected.')
+    return window_request.copy()
+
+
+def end_window(key):
+    global window_request
+    if window_request is not None and window_request['id'] == key:
+        window_request = None
+        job = jobs.get(key)
+        if job is not None and (job.done() or job.cancel()):
+            jobs.pop(key, None)

@@ -35,7 +35,7 @@ check(!html.includes('<footer>'),'Legacy footer present');
 check(html.indexOf('id="refresh"')<html.indexOf('id="game"'),'Incorrect control order');
 check(!source.includes('toUpperCase(),button'),'Letter avatars present');
 
-const {compatibilityLabel,choices,filterCatalog}=require('../ui/pages/model');
+const {compatibilityLabel,choices,latestCompatibility,filterCatalog}=require('../ui/pages/model');
 const mods=[
   {name:'Z',author:'Ben',version:'1.10',compatibility:'264',downloads:{pak:'x'}},
   {name:'A',author:'alice',version:'1.2',compatibility:'W117',downloads:{exmodz:'x'}},
@@ -49,7 +49,11 @@ check(filterCatalog(mods,{author:'alice',compatibility:'w264',format:'EXMOD'})[0
 check(filterCatalog(mods,{version:'1.2'}).length===1,'Version filter');
 check(filterCatalog(mods,{},[{field:'version',direction:'desc'}]).map(x=>x.name).join(',')==='C,B,Z,A','Natural version sort');
 check(!html.includes('id="notice"'),'Old notification label exists');
-check(html.includes('id="readme_dialog"'),'Readme modal absent');
+check(!html.includes('id="readme_dialog"'),'Embedded readme remains');
+check(source.includes("window.openModal('readme')"),'EDK modal absent');
+check(choices(mods,'version').join(',')==='2,1.12,1.10,1.2','Versions newest first');
+check(choices(mods,'compatibility').join(',')==='w264,w117,All','Compatibility newest first');
+check(latestCompatibility(mods)==='w264','Latest compatibility');
 
 check(filterCatalog(mods,{author:['alice','Ben'],format:['EXMODZ','EXMOD']}).map(x=>x.name).join(',')==='A,B','Multi-choice filters');
 check(filterCatalog(mods,{},[{field:'author',direction:'asc'},{field:'version',direction:'desc'}]).map(x=>x.name).join(',')==='B,A,C,Z','Combined sort priorities');

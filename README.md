@@ -16,14 +16,15 @@ Requires 64-bit Windows and Microsoft Edge WebView2 Runtime. No GitHub account, 
 
 ## Features
 
-- Browse and search mods with thumbnails, descriptions and readmes.
-- Sort and filter by author, version, compatibility and file format from the Browse Mods list header.
-- View your extracted mods and manage game packages.
+- Browse and search mods with thumbnails, descriptions and separate draggable readme windows.
+- Sort and filter by author, version, compatibility and file format from the Browse Mods list header. The newest compatibility week is selected first.
+- Install catalog PAKs directly, and remove installed game packages from the Library. Removed files are kept in a recovery folder.
+- Download EXMOD, EXMODZ and ZIP files for importing into original IMM.
 - Share mod lists with friends using a text file or the clipboard.
 - Launch Icarus directly.
 - Check for new IMM versions automatically.
 
-To import, merge, or install mods and refresh the original mod database, use **Help → Open original IMM**. Shared mod lists help you find missing mods and compare versions.
+To import EXMOD/EXMODZ, merge mods and refresh the original mod database, use **Help → Open original IMM**. Shared mod lists help you find missing mods and compare versions.
 
 ## Updates
 

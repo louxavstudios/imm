@@ -14,22 +14,40 @@ async function testLayout() {
       const mod={name:'Better mining',author:'Example',version:'2.0',fileName:'mining',compatibility:'W264',readmeURL:'https://github.com/a/b/blob/main/README.md'};
       const fields=Object.fromEntries(Object.entries({...mod,description:'Mine with friends.'}).map(([key,stringValue])=>[key,{stringValue}]));
       const other=Object.fromEntries(Object.entries({name:'Other',author:'Another',version:'1.10',compatibility:'117'}).map(([key,stringValue])=>[key,{stringValue}]));
-      fields.files={mapValue:{fields:{pak:{stringValue:'https://github.com/a/b'}}}};
+      fields.files={mapValue:{fields:{pak:{stringValue:'https://github.com/a/b/releases/download/v1/mining.pak'}}}};
       other.files={mapValue:{fields:{exmodz:{stringValue:'https://github.com/a/b'}}}};
       const library={extracted:{mods:[mod]},database:{documents:[{fields},{fields:other}]},details:{mining:{localReadme:true}},packages:[],warnings:[],history:''};
       const config={mods:[{name:'Better mining',author:'Example',version:'1.0'},{name:'Missing mod',author:'B'}],options:[]};
       window.reports=[];
+      window.reader_calls=[];
+      window.openModal=name=>new Promise(resolve=>{window.reader_calls.push(name);window.closeReader=resolve;});
+      window.mod_requests=[];
+      window.installed=[];
+      window.download_result=null;
       window.invokeBridge=async req=>{
         if (req.action==='report') window.reports.push(req.text);
-        if (req.action==='readme') return {result:'fixture'};
+        if (req.action==='readme') {window.reader_calls.push(req.name);return {result:'fixture'};}
+        if (req.action==='readme_end') {window.reader_calls.push(req.id);return {result:null};}
+        if (req.action==='download') {
+          window.mod_requests.push(req);
+          window.installed=[{name:'mining.pak',size:4096,modified:0,disabled:false}];
+          return {result:'download_fixture'};
+        }
+        if (req.action==='download_status') return {result:{name:'mining.pak',installed:true}};
+        if (req.action==='remove_package') {
+          window.mod_requests.push(req);window.installed=[];
+          return {result:'C:/Recovery/mining.pak'};
+        }
         if (req.action==='readme_status') return {result:{text:'# Instructions\n\n**Steps**\n- Start\n\n<img src=x onerror=alert(1)>',source:'README.md'}};
         if (req.action==='manager') return {error:'IMM is already running. Switch to its window.'};
-        return {result:req.action==='library'?library:req.action==='config'?
+        return {result:req.action==='library'?{...library,packages:window.installed}:req.action==='config'?
         (req.mode==='paste'?config:req.mode==='apply'?req.config:null):{status:'current',installed:'2.5.2',latest:'2.5.2'}};};
     });
     await page.goto(pathToFileURL(resolve('ui/pages/index.html')).href);
     await page.waitForSelector('.item');
     assert.equal(await page.locator('nav button').count(),2);
+    assert.equal(await page.locator('.item').count(),1);
+    assert((await page.locator('.item').first().innerText()).includes('Better mining'));
     assert.equal(await page.locator('#titlebar #filter_toggle').count(),0);
     assert.equal(await page.locator('#left > .toolbar > #filter_toggle').count(),1);
     for(const width of [1200,850,640]) {
@@ -75,6 +93,18 @@ async function testLayout() {
     await page.click('#filter_toggle');
     assert(await page.isVisible('#filters'));
     assert.equal(await page.locator('#filters details[open]').count(),0);
+    assert.equal(await page.locator('.sort_buttons').count(),0);
+    assert.deepEqual(await page.locator('#filter_compatibility input').evaluateAll(inputs=>inputs.map(input=>input.value)),['w264','w117']);
+    assert(await page.locator('#filter_compatibility input[value="w264"]').isChecked());
+    await page.getByRole('button',{name:'Search Version options'}).click();
+    const version_search=page.getByRole('searchbox',{name:'Filter Version options'});
+    assert(await version_search.isVisible());
+    assert(!(await page.locator('#category_version .category_label').isVisible()));
+    await version_search.fill('2.0');
+    assert.equal(await page.locator('#filter_version label:visible').count(),1);
+    await page.keyboard.press('Escape');
+    assert(!(await version_search.isVisible()));
+    await page.locator('#category_version summary').click();
     assert.deepEqual(await page.locator('#items').boundingBox(),panel_before);
     assert(await page.locator('#filters').evaluate(menu=>menu.getBoundingClientRect().right<=innerWidth));
     for (const [category,value] of [['author','Example'],['version','2.0'],['compatibility','w264'],['format','PAK']]) {
@@ -89,30 +119,28 @@ async function testLayout() {
     await page.waitForFunction(()=>document.querySelector('.item img')?.complete);
     assert.equal(await page.locator('.item img').evaluate(el=>getComputedStyle(el).objectFit),'cover');
     await page.getByRole('button',{name:'Readme',exact:true}).click();
-    await page.locator('#readme_dialog[open] article h2').waitFor();
-    assert((await page.locator('#readme_body').innerText()).includes('Instructions'));
-    assert.equal(await page.locator('#readme_body img').count(),0);
-    await page.keyboard.press('Escape');
-    assert(!(await page.isVisible('#readme_dialog')));
+    await page.waitForFunction(()=>window.reader_calls.includes('readme'));
+    assert.deepEqual(await page.evaluate(()=>window.reader_calls),['Better mining','readme']);
+    assert.equal(await page.locator('#readme_dialog').count(),0);
+    await page.evaluate(()=>window.closeReader(null));
+    await page.waitForFunction(()=>window.reader_calls.includes('fixture'));
     await page.click('#filter_toggle');
     await page.click('#reset_filters');
-    await page.locator('#category_version summary').click();
-    await page.click('#sort_version_asc');
-    await page.locator('#category_author summary').click();
-    await page.click('#sort_author_desc');
-    assert((await page.locator('#category_version summary').innerText()).includes('Sort 1'));
-    assert((await page.locator('#category_author summary').innerText()).includes('Sort 2'));
-    assert((await page.locator('.item').first().innerText()).includes('Other'));
-    await page.locator('#category_author').getByText('Make primary sort').click();
-    assert((await page.locator('.item').first().innerText()).includes('Better mining'));
-    await page.click('#reset_filters');
-    await page.locator('#filter_author input[value="Example"]').check();
-    await page.locator('#filter_author input[value="Another"]').check();
+    await page.locator('#category_compatibility .category_label').click();
+    await page.locator('#category_compatibility').getByText('Clear selection').click();
     assert.equal(await page.locator('.item').count(),2);
     await page.click('#reset_filters');
+    assert.equal(await page.locator('.item').count(),1);
+    await page.keyboard.press('Escape');
+    await page.getByRole('button',{name:'Install PAK',exact:true}).click();
+    await page.waitForFunction(()=>window.reports.some(text=>text.startsWith('Installed mining.pak')));
     await page.click('[data-tab="local"]');
     assert(!(await page.isVisible('#filter_toggle')));
     assert(!(await page.isVisible('#filters')));
+    await page.locator('.item').filter({hasText:'Installed'}).click();
+    await page.getByRole('button',{name:'Remove from game'}).click();
+    await page.waitForFunction(()=>window.reports.some(text=>text.startsWith('Removed mining.pak')));
+    assert.equal(await page.locator('.item').filter({hasText:'Installed'}).count(),0);
     await page.fill('#search','mining');
     assert.equal(await page.locator('nav [aria-pressed=true]').innerText(),'Browse Mods');
     await page.click('#help');
@@ -127,10 +155,29 @@ async function testLayout() {
       await page.click('#'+control);
     }
     assert.deepEqual(await page.evaluate(()=>window.reports),[
-      'Original IMM\nInstalled version 2.5.2','Original IMM 2.5.2 is up to date.','Louxav IMM 0.0.8 is up to date.'
+      'Original IMM\nInstalled version 2.5.2','Original IMM 2.5.2 is up to date.','Louxav IMM 0.0.9 is up to date.'
     ]);
     assert.deepEqual(errors,[]);
-    console.log('Two-panel UI, fallback artwork, sharing, list-header collapsible multi-sort filters, readme and native reports passed at 1200, 850 and 640 px.');
+    // Exercise the exact modal template and renderer that the EDK builder embeds.
+    const fs=require('node:fs');
+    const template=fs.readFileSync('ui/modals/readme.html','utf8').replace('/* IMM_MARKDOWN */',fs.readFileSync('ui/pages/readme.js','utf8'));
+    const part=name=>template.match(new RegExp('<'+name+'(?: [^>]*)?>([\\s\\S]*?)</'+name+'>'))[1];
+    const reader=await browser.newPage({viewport:{width:760,height:580}});
+    await reader.setContent('<style>*{box-sizing:border-box;margin:0;padding:0}html,body{height:100%}.esd-tb-wrap{height:52px}.esd-body{position:absolute;inset:52px 0 0}</style><div class="esd-tb-wrap">'+part('titlebar')+'</div><div class="esd-body">'+part('content')+'</div>');
+    await reader.evaluate(()=>{
+      window.closed_reader=false;
+      window.closeModal=()=>{window.closed_reader=true;};
+      window.invokeBridge=async req=>({result:req.action==='readme_window'?{id:'fixture',name:'Better mining'}:{text:'# Instructions\n\n**Steps**\n- Start\n\n<img src=x onerror=alert(1)>',source:'README.md'}});
+    });
+    await reader.addScriptTag({content:part('script')});
+    await reader.locator('#readme_body h2').waitFor();
+    assert.equal(await reader.locator('#readme_title').innerText(),'Better mining');
+    assert((await reader.locator('#readme_body').innerText()).includes('Instructions'));
+    assert.equal(await reader.locator('#readme_body img').count(),0);
+    await reader.click('#readme_close');
+    assert(await reader.evaluate(()=>window.closed_reader));
+    await reader.close();
+    console.log('Two-panel UI, fallback artwork, sharing, latest compatibility, in-row filter search, native readme template, mod actions and native reports passed at 1200, 850 and 640 px.');
   } finally {await browser.close();}
 }
 testLayout().catch(error=>{console.error(error);process.exitCode=1;});

@@ -45,3 +45,17 @@ class TestReadme(unittest.TestCase):
         for content in (b'\0binary', b'a' * (readme.LIMIT + 1)):
             with self.assertRaises(ValueError):
                 readme.decode(content)
+
+    def test_native_session(self):
+        with tempfile.TemporaryDirectory() as temp:
+            folder=Path(temp)
+            (folder/'README.md').write_text('# Native')
+            key=readme.start_window(folder,'','Example')
+            self.assertEqual(readme.window_info(),{'id':key,'name':'Example'})
+            with self.assertRaises(ValueError):
+                readme.start_window(folder,'','Other')
+            readme.jobs[key].result(timeout=5)
+            self.assertEqual(readme.status(key)['text'],'# Native')
+            readme.end_window(key)
+            with self.assertRaises(ValueError):
+                readme.window_info()

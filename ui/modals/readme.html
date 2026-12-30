@@ -1,0 +1,77 @@
+<modal width="760" height="580" blur="false" closeable="true">
+<title><value>Readme - IMM</value></title>
+<titlebar value="false" height="52">
+<div class="reader_bar"><div class="reader_caption"><strong id="readme_title">Readme</strong><small>Readme</small></div>
+<button id="readme_close" aria-label="Close readme" title="Close" onclick="closeModal()"><svg viewBox="0 -960 960 960" aria-hidden="true"><path d="M480-424 284-228q-11 11-28 11t-28-11q-11-11-11-28t11-28l196-196-196-196q-11-11-11-28t11-28q11-11 28-11t28 11l196 196 196-196q11-11 28-11t28 11q11 11 11 28t-11 28L536-480l196 196q11 11 11 28t-11 28q-11 11-28 11t-28-11L480-424Z"/></svg></button></div>
+</titlebar>
+<content>
+<style>
+:root{color-scheme:dark}
+body{background:#171717;color:#eee;font:14px Inter,"Segoe UI",sans-serif;border:1px solid #343434}
+.reader_bar{display:flex;align-items:center;height:100%;background:#151515;border-bottom:1px solid #333;padding-left:17px;gap:15px}
+.reader_caption{min-width:0;flex:1}
+.reader_caption strong,.reader_caption small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.reader_caption strong{font-size:14px;font-weight:600}
+.reader_caption small{font-size:11px;color:#aaa;margin-top:2px}
+#readme_close{border:0;background:none;color:#ccc;width:46px;height:100%;cursor:pointer;display:grid;place-items:center}
+#readme_close:hover{background:#c42b1c;color:#fff}
+#readme_close svg{width:18px;height:18px;fill:currentColor}
+:focus-visible{outline:2px solid #ccc;outline-offset:-2px}
+.esd-body{overflow:hidden!important;display:block!important;background:#171717}
+.reader_panel{height:100%;display:flex;flex-direction:column;min-height:0}
+#readme_source{padding:14px 24px 10px;color:#aaa;font-size:12px;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;border-bottom:1px solid #303030}
+#readme_source:empty{display:none}
+#readme_body{flex:1;min-height:0;overflow:auto;overflow-wrap:anywhere;padding:18px 26px 28px;line-height:1.65;scrollbar-width:thin;scrollbar-color:#484848 transparent}
+#readme_body h2,#readme_body h3,#readme_body h4,#readme_body h5,#readme_body h6{margin:22px 0 10px;line-height:1.3}
+#readme_body h2{font-size:22px}
+#readme_body h2:first-child{margin-top:0}
+#readme_body p{white-space:pre-wrap;margin:10px 0;color:#bbb}
+#readme_body ul,#readme_body ol{padding-left:24px;margin:10px 0}
+#readme_body a{color:#d8e4ff;text-decoration:underline}
+#readme_body pre,#readme_body code{font-family:Consolas,monospace;background:#252525;border-radius:5px}
+#readme_body pre{white-space:pre-wrap;padding:12px;margin:10px 0}
+#readme_body code{padding:2px 4px}
+#readme_body table{border-collapse:collapse;width:100%;margin:12px 0}
+#readme_body td,#readme_body th{border:1px solid #3a3a3a;padding:7px;text-align:left}
+#readme_body blockquote{border-left:3px solid #555;margin:12px 0;padding:5px 12px;color:#bbb}
+#readme_body hr{border:0;border-top:1px solid #333;margin:16px 0}
+</style>
+<div class="reader_panel"><small id="readme_source"></small><article id="readme_body"><p>Loading readme...</p></article></div>
+</content>
+<script>
+/* IMM_MARKDOWN */
+async function readerRequest(action,body={}) {
+  const raw=await window.invokeBridge({action,...body});
+  const response=typeof raw==='string'?JSON.parse(raw):raw;
+  if (!response || response.error) throw Error(response?.error||'Readme backend unavailable.');
+  return response.result;
+}
+const readme_body=document.querySelector('#readme_body');
+document.title='Readme - IMM';
+document.addEventListener('keydown',event=>{if(event.key==='Escape') closeModal();});
+readme_body.addEventListener('click',async event=>{
+  const link=event.target.closest('a');
+  if (!link) return;
+  event.preventDefault();
+  try {await readerRequest('readme_link',{url:link.href});}
+  catch(error) {closeModal({error:error.message});}
+});
+(async()=>{
+  try {
+    const info=await readerRequest('readme_window');
+    document.querySelector('#readme_title').textContent=info.name;
+    while(true) {
+      const result=await readerRequest('readme_status',{id:info.id});
+      if (result) {
+        document.querySelector('#readme_source').textContent=result.source;
+        readme_body.replaceChildren();
+        markdown(readme_body,result.text,result.source);
+        if (!readme_body.childNodes.length) readme_body.textContent='This readme is empty.';
+        return;
+      }
+      await new Promise(resolve=>setTimeout(resolve,250));
+    }
+  } catch(error) {closeModal({error:error.message});}
+})();
+</script>
+</modal>

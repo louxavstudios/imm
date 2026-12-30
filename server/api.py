@@ -1,12 +1,13 @@
 """EDK entry point. No network listener or browser-facing file API."""
 import ctypes
 import json
-from server import updater, sharing, readme
+from server import updater, sharing, readme, modfiles
 import base64
 import os
 from pathlib import Path
 import subprocess
 import urllib.request
+import urllib.parse
 
 EXE = 'IcarusModManager.exe'
 SETTINGS = Path(os.environ.get('LOCALAPPDATA', Path.home())) / 'Louxav' / 'IMM' / 'folder.txt'
@@ -96,7 +97,7 @@ def snapshot(root):
     packages = []
     try:
         for file in game_folder(root).iterdir():
-            if file.is_file() and file.name.lower().endswith(('.pak', '.pak.disabled')):
+            if file.is_file() and not file.is_symlink() and file.name.lower().endswith(('.pak', '.pak.disabled')):
                 info = file.stat()
                 packages.append(dict(name=file.name, disabled=file.name.lower().endswith('.disabled'),
                                      size=info.st_size, modified=int(info.st_mtime * 1000)))
@@ -146,14 +147,46 @@ def dispatch(request):
         return {}
     if action == 'mirror':
         return updater.update(request['operation'], ask)
+    if action == 'readme_window':
+        return readme.window_info()
+    if action == 'readme_end':
+        return readme.end_window(request['id'])
+    if action == 'readme_link':
+        url = urllib.parse.urlsplit(request['url'])
+        if url.scheme != 'https' or not url.hostname or url.username or url.password:
+            raise ValueError('Only HTTPS documentation links are supported.')
+        os.startfile(url.geturl())
+        return {}
     if action == 'readme_status':
         return readme.status(request['id'])
+    if action == 'download_status':
+        return modfiles.status(request['id'])
     if action == 'choose':
         return choose()
     root = locate()
     if action == 'readme':
         folder = mod_folder(root, request['key']) if request.get('key') else None
-        return readme.start(folder, request.get('url', ''))
+        return readme.start_window(folder, request.get('url', ''), request.get('name', 'Readme'))
+    if action == 'download':
+        kind = request['kind']
+        name, url = modfiles.catalog_file(root, request['url'], kind)
+        if kind == 'pak':
+            folder = game_folder(root)
+            if not folder.parent.is_dir():
+                raise ValueError('Icarus Paks folder was not found.')
+            if not ask('Install ' + name + ' directly in the game mods folder?\n\nClose Icarus and original IMM first. Unmerged PAKs may conflict with other mods.'):
+                return None
+        else:
+            folder = SETTINGS.parent / 'Downloads'
+            folder.parent.mkdir(parents=True, exist_ok=True)
+        return modfiles.start(folder, name, url, kind)
+    if action == 'remove_package':
+        folder = game_folder(root)
+        name = modfiles.package(folder, request['name']).name
+        warning = '\n\nThis is the merged package; removing it removes all mods bundled in it from the game.' if name.lower().startswith('imm_merged_mod') else ''
+        if not ask('Remove ' + name + ' from the game mods folder?\n\nClose Icarus and original IMM first. The file will be moved to a recovery folder.' + warning):
+            return None
+        return modfiles.remove(folder, name, SETTINGS.parent / 'RemovedMods')
     if action == 'config':
         return sharing.transfer(root, request)
     if action == 'library':

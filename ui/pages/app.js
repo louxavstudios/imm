@@ -6,7 +6,7 @@ let config, preview, view='details';
 let data, active = 'catalog', selected, warnings = '';
 let filters_open=false;
 const filter_values=Object.fromEntries(Object.keys(catalog_fields).map(key=>[key,new Set()]));
-const sorts=[];
+let latest_only=true;
 function element(tag,text,parent) {
   const node = document.createElement(tag);
   node.textContent = text;
@@ -97,6 +97,7 @@ function thumbnail(item,parent,lazy=false) {
   nextImage();
 }
 function meta(item) {
+  if (item.package) return (item.package.disabled?'Disabled':'Installed')+' · PAK';
   return [item.author || 'Unknown author',item.version && 'v'+item.version].filter(Boolean).join('  ·  ');
 }
 function details() {
@@ -116,9 +117,28 @@ function details() {
   element('h2',item.name,heading);
   element('small',meta(item),heading);
   const row=group();
+  if (item.package) {
+    button(row,item.package.disabled?'Enable':'Disable',async()=>{
+      const result=await request('toggle',{name:item.package.name});
+      await refresh();
+      await report(result.message);
+    });
+    button(row,'Remove from game',()=>removePackage(item.package));
+    button(row,'Open mods folder ↗',()=>request('folder'));
+    element('p',item.description || 'Standalone game package.',panel);
+    element('p',item.package.name+' · '+(item.package.size/1048576).toFixed(2)+' MB',panel);
+    return;
+  }
   if (item.key) button(row,'Open extracted files ↗',()=>request('folder',{key:item.key}),true);
-  for (const [type,href] of Object.entries(item.downloads||{}))
-    link(row,'Download '+type.toUpperCase(),href,!row.children.length);
+  for (const [type,href] of Object.entries(item.downloads||{})) {
+    const caption=type==='pak'?'Install PAK':'Download '+type.toUpperCase();
+    const control=button(row,caption,async()=>{
+      control.disabled=true;
+      control.textContent='Downloading…';
+      try {await downloadMod(type,href);}
+      finally {control.disabled=false;control.textContent=caption;}
+    },!row.children.length);
+  }
   if (item.localReadme || githubUrl(item.readme)) button(row,'Readme',()=>openReadme(item));
   if (!item.key) button(row,'Open IMM to import ↗',openManager);
   element('h3','Description',panel);
@@ -145,6 +165,45 @@ function details() {
     element('p',item.files.join('\n'),box);
   }
 }
+function packageItems() {
+  return data.packages.map(file=>{
+    const name=file.name.replace(/\.disabled$/i,'');
+    const match=data.catalog.find(mod=>{
+      try {return decodeURIComponent(new URL(mod.downloads.pak).pathname.split('/').pop()).toLowerCase()===name.toLowerCase();}
+      catch {return false;}
+    });
+    return {...match,name:match?.name||name,package:file,
+      description:name.toLowerCase().startsWith('imm_merged_mod')?
+        'Merged game package. Use original IMM to remove individual merged mods.':match?.description||'Installed game package.'};
+  });
+}
+function displayedItems() {
+  return active==='local'?[...packageItems(),...data.local]:data.catalog;
+}
+let downloading=false;
+async function downloadMod(kind,url) {
+  if (downloading) return report('A mod download is already running.');
+  downloading=true;
+  try {
+    const id=await request('download',{kind,url});
+    if (!id) return;
+    while (true) {
+      const result=await request('download_status',{id});
+      if (result) {
+        await refresh();
+        await report(result.installed?'Installed '+result.name+'.':'Downloaded '+result.name+' to:\n'+result.path+'\n\nImport this file using original IMM.');
+        return;
+      }
+      await new Promise(resolve=>setTimeout(resolve,300));
+    }
+  } finally {downloading=false;}
+}
+async function removePackage(item) {
+  const path=await request('remove_package',{name:item.name});
+  if (!path) return;
+  await refresh();
+  await report('Removed '+item.name+' from the game. Recovery copy:\n'+path);
+}
 function render() {
   for (const tab of find('nav').children) tab.setAttribute('aria-pressed',tab.dataset.tab===active);
   find('#share').hidden=active!=='local';
@@ -153,9 +212,9 @@ function render() {
   if (active!=='catalog') toggleFilters(false);
   if (!data) return;
   const term=search.value.toLowerCase().trim();
-  let items=data[active].filter(item=>[item.name,item.author,item.description].join(' ').toLowerCase().includes(term));
-  if (active==='catalog') items=filterCatalog(items,readFilters(),sorts);
-  if (!items.includes(selected)) selected=items[0];
+  let items=displayedItems().filter(item=>[item.name,item.author,item.description].join(' ').toLowerCase().includes(term));
+  if (active==='catalog') items=filterCatalog(items,readFilters());
+  if (!items.includes(selected)) selected=items.find(item=>item.package&&item.package.name===selected?.package?.name)||items[0];
   find('#summary').textContent=items.length;
   positionFilters();
   list.replaceChildren();
@@ -169,7 +228,7 @@ function render() {
     const info=element('span','',entry);
     element('b',item.name,info);
     element('small',meta(item),info);
-    if (item.local_version!==undefined) element('em',item.local_version===item.version?'In library':'Version differs',entry);
+    if (item.local_version!==undefined && !item.package) element('em',item.local_version===item.version?'In library':'Version differs',entry);
     if (item.key && config?.mods.some(mod=>sameMod(mod,item))) element('em','Selected',entry);
     entry.onclick=()=>{
       list.querySelector('[aria-pressed=true]')?.setAttribute('aria-pressed','false');
@@ -203,6 +262,7 @@ function packages() {
   button(actions,'Back to details',details);
   for (const item of data.packages) {
     const row=line(item.name,(item.size/1048576).toFixed(2)+' MB · '+new Date(item.modified).toLocaleString());
+    button(row,'Remove',()=>removePackage(item));
     button(row,item.disabled?'Enable':'Disable',async()=>{
       const result=await request('toggle',{name:item.name});
       await refresh();
@@ -303,7 +363,7 @@ async function refresh(manual=false) {
   try {config=await request('config',{mode:'load'});}
   catch(error) {warnings=[warnings,error.message].filter(Boolean).join(' · ');}
   populateFilters();
-  selected=data[active].find(item=>item.name===selected?.name && item.author===selected?.author);
+  selected=displayedItems().find(item=>selected?.package?item.package?.name===selected.package.name:!item.package&&item.name===selected?.name&&item.author===selected?.author);
   render();
   if (warnings && (manual || warnings!==previous_warnings)) await report(warnings,true);
 }
@@ -332,15 +392,11 @@ function readFilters() {
   return Object.fromEntries(Object.entries(filter_values).map(([key,values])=>[key,[...values]]));
 }
 function updateCategories() {
-  let active_count=sorts.length;
+  let active_count=0;
   for (const key of Object.keys(labels)) {
     const state=category_views[key], values=filter_values[key];
-    const priority=sorts.findIndex(sort=>sort.field===key);
-    const direction=sorts[priority]?.direction||'';
     active_count+=values.size;
-    for (const button of state.sort.children) button.setAttribute('aria-pressed',String(button.dataset.direction===direction));
-    state.status.textContent=[priority>=0?'Sort '+(priority+1)+(direction==='asc'?' ↑':' ↓'):'',values.size?values.size+' selected':''].filter(Boolean).join(' · ');
-    state.primary.hidden=priority<1;
+    state.status.textContent=values.size?values.size+' selected':'';
     state.clear.disabled=!values.size;
     for (const checkbox of state.list.querySelectorAll('input')) checkbox.checked=values.has(checkbox.value);
   }
@@ -352,126 +408,102 @@ function filtersChanged() {
   list.scrollTop=0;
   render();
 }
+function searchOptions(key,open) {
+  const state=category_views[key];
+  state.summary.classList.toggle('searching',open);
+  state.input.hidden=!open;
+  state.search.replaceChildren(icon(open?'close':'search'));
+  state.search.setAttribute('aria-label',(open?'Close ':'Search ')+labels[key]+' options');
+  state.search.title=state.search.getAttribute('aria-label');
+  if (open) {state.category.open=true;state.input.focus();}
+  else {state.input.value='';state.input.oninput();}
+}
 function buildCategories() {
   for (const [key,label] of Object.entries(labels)) {
     const category=element('details','',find('#filter_categories'));
     category.className='filter_category';
     category.id='category_'+key;
-    const summary=element('summary',label,category);
+    const summary=element('summary','',category);
+    element('span',label,summary).className='category_label';
     const status=element('span','',summary);
     status.className='category_status';
+    const input=element('input','',summary);
+    input.type='search';input.hidden=true;input.className='category_search';
+    input.setAttribute('aria-label','Filter '+label+' options');
+    input.placeholder='Find '+label.toLowerCase()+'...';
+    const search=element('button','',summary);
+    search.className='category_search_toggle';search.type='button';
     const content=element('div','',category);
     content.className='filter_content';
-    const sort=element('div','',content);
-    sort.className='sort_buttons';
-    sort.setAttribute('role','group');
-    sort.setAttribute('aria-label','Sort by '+label);
-    const numeric=key==='version'||key==='compatibility';
-    for (const [direction,caption] of [['','Off'],['asc',numeric?'Low → High':'A–Z'],['desc',numeric?'High → Low':'Z–A']]) {
-      const control=element('button',caption,sort);
-      control.id='sort_'+key+'_'+(direction||'off');
-      control.dataset.direction=direction;
-      control.setAttribute('aria-pressed',String(!direction));
-      control.onclick=()=>{
-        const priority=sorts.findIndex(entry=>entry.field===key);
-        if (!direction && priority>=0) sorts.splice(priority,1);
-        else if (direction && priority>=0) sorts[priority].direction=direction;
-        else if (direction) sorts.push({field:key,direction});
-        filtersChanged();
-      };
-    }
     const tools=element('div','',content);
     tools.className='filter_tools';
-    const primary=element('button','Make primary sort',tools);
-    primary.hidden=true;
-    primary.onclick=()=>{
-      const priority=sorts.findIndex(entry=>entry.field===key);
-      if (priority>0) sorts.unshift(sorts.splice(priority,1)[0]);
-      filtersChanged();
-    };
     const clear=element('button','Clear selection',tools);
-    clear.onclick=()=>{filter_values[key].clear();filtersChanged();};
-    const input=element('input','',content);
-    input.type='search';
-    input.setAttribute('aria-label','Filter '+label+' options');
-    input.placeholder='Find '+label.toLowerCase()+'…';
+    clear.onclick=()=>{
+      if (key==='compatibility') latest_only=false;
+      filter_values[key].clear();filtersChanged();
+    };
     const options=element('div','',content);
-    options.id='filter_'+key;
-    options.className='filter_list';
+    options.id='filter_'+key;options.className='filter_list';
     input.oninput=()=>{
       const term=input.value.trim().toLowerCase();
       for (const row of options.children) row.hidden=!row.textContent.toLowerCase().includes(term);
     };
-    category_views[key]={sort,status,primary,clear,input,list:options};
+    category_views[key]={category,summary,status,clear,input,search,list:options};
+    searchOptions(key,false);
+    search.onclick=event=>{event.preventDefault();event.stopPropagation();searchOptions(key,input.hidden);};
+    input.onclick=event=>event.stopPropagation();
+    input.onkeydown=event=>{
+      event.stopPropagation();
+      if (event.key==='Escape') {event.preventDefault();searchOptions(key,false);search.focus();}
+    };
+    category.addEventListener('toggle',()=>{if (!category.open) searchOptions(key,false);});
   }
 }
+function useLatestCompatibility() {
+  const latest=data&&latestCompatibility(data.catalog);
+  filter_values.compatibility=new Set(latest?[latest]:[]);
+}
 function populateFilters() {
+  if (latest_only) useLatestCompatibility();
   for (const key of Object.keys(labels)) {
     const state=category_views[key], values=choices(data.catalog,key);
     const previous=new Set([...filter_values[key]].map(value=>value.toLowerCase()));
     filter_values[key]=new Set(values.filter(value=>previous.has(value.toLowerCase())));
     state.list.replaceChildren();
-    state.input.hidden=values.length<9;
-    state.input.value='';
     for (const value of values) {
-      const row=element('label','',state.list);
-      const checkbox=element('input','',row);
-      checkbox.type='checkbox';
-      checkbox.value=value;
-      checkbox.checked=filter_values[key].has(value);
-      row.append(value);
+      const row=element('label','',state.list), checkbox=element('input','',row);
+      checkbox.type='checkbox';checkbox.value=value;row.append(value);
       checkbox.onchange=()=>{
+        if (key==='compatibility') latest_only=false;
         if (checkbox.checked) filter_values[key].add(value);
         else filter_values[key].delete(value);
         filtersChanged();
       };
     }
     if (!values.length) element('small','No options available',state.list);
+    state.input.oninput();
   }
   updateCategories();
 }
 find('#reset_filters').onclick=()=>{
-  for (const key of Object.keys(labels)) {
-    filter_values[key].clear();
-    category_views[key].input.value='';
-    for(const row of category_views[key].list.children) row.hidden=false;
-  }
-  sorts.length=0;
-  filtersChanged();
+  latest_only=true;
+  for (const key of Object.keys(labels)) {filter_values[key].clear();searchOptions(key,false);}
+  useLatestCompatibility();filtersChanged();
 };
 buildCategories();
 updateCategories();
-
-const reader=find('#readme_dialog'), readme_body=find('#readme_body');
-let reader_generation=0;
-find('#readme_close').onclick=()=>reader.close();
-reader.addEventListener('close',()=>{reader_generation++;readme_body.replaceChildren();});
+let reader_open=false;
 async function openReadme(item) {
-  const generation=++reader_generation;
-  find('#readme_title').textContent=item.name;
-  find('#readme_source').textContent='';
-  readme_body.replaceChildren();
-  element('p','Loading readme…',readme_body);
-  if (!reader.open) reader.showModal();
+  if (reader_open) return;
+  reader_open=true;
+  let id;
   try {
-    const id=await request('readme',{key:item.key,url:item.readme});
-    while (reader.open && generation===reader_generation) {
-      const result=await request('readme_status',{id});
-      if (!reader.open || generation!==reader_generation) return;
-      if (result) {
-        find('#readme_source').textContent=result.source;
-        readme_body.replaceChildren();
-        markdown(readme_body,result.text,result.source);
-        if (!readme_body.childNodes.length) element('p','This readme is empty.',readme_body);
-        readme_body.scrollTop=0;
-        return;
-      }
-      await new Promise(resolve=>setTimeout(resolve,250));
-    }
-  } catch (error) {
-    if (generation!==reader_generation || !reader.open) return;
-    reader.close();
-    throw error;
+    id=await request('readme',{key:item.key,url:item.readme,name:item.name});
+    const result=await window.openModal('readme');
+    if (result?.error) throw Error(result.error);
+  } finally {
+    try {if (id) await request('readme_end',{id});}
+    finally {reader_open=false;}
   }
 }
 async function openManager() {await request('manager');await report('Original IMM opened. Refresh the library after making changes.');}
@@ -489,13 +521,14 @@ document.onkeydown=event=>{
     if (filters_open) {toggleFilters(false);filter_toggle.focus();}
     else if (!menu.hidden) {toggleMenu(false);find('#help').focus();}
   }
-  if (event.key==='/' && !reader.open && !filters_open && document.activeElement!==search) {event.preventDefault();search.focus();}
+  if (event.key==='/' && !filters_open && document.activeElement!==search) {event.preventDefault();search.focus();}
 };
 render();
 find('#choose').onclick=safely(async()=>{
   if (await request('choose')) {
     config=null;preview=null;
     data=null;
+    latest_only=true;
     list.replaceChildren();
     panel.replaceChildren();
     await refresh();
@@ -571,7 +604,7 @@ async function checkMirror(manual) {
       }
       if (result.status==='error') throw Error(result.error);
       if (result.status==='current' || result.status==='deferred') {
-        if (manual && result.status==='current') await report('Louxav IMM 0.0.8 is up to date.');
+        if (manual && result.status==='current') await report('Louxav IMM 0.0.9 is up to date.');
         return;
       }
       await new Promise(resolve=>setTimeout(resolve,650));
