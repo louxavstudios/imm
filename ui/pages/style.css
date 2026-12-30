@@ -104,7 +104,9 @@ img.placeholder{object-fit:cover}
 @media(max-width:1060px){#game span,kbd{display:none}nav button{padding:0 8px}#controls button{width:32px}}
 @media(max-width:800px){nav svg,label svg{display:none}nav button{padding:0 5px;font-size:12px}#drag{flex-basis:10px}#titlebar{gap:2px;padding-left:4px}#controls button{width:25px}#titlebar label{width:18vw}}
 
-.catalog_row{display:flex;align-items:center;border-radius:7px}
+.catalog_row{display:flex;align-items:center;border-radius:7px;transition:background-color .14s}
+.catalog_row:hover{background-color:#ffffff0f}
+.catalog_row>.item,.catalog_row>.star{background:transparent;transition:color .14s}
 .catalog_row:has(.item[aria-pressed=true]){background:#303030}
 .catalog_row .item{flex:1;min-width:0;padding-right:4px}
 .star,#favourites{padding:0;width:32px;height:34px;flex:none;color:#a0a0a0}

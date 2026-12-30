@@ -132,6 +132,18 @@ async function testLayout() {
     await page.locator('#category_compatibility .category_label').click();
     await page.locator('#category_compatibility').getByText('Clear selection').click();
     assert.equal(await page.locator('.item').count(),2);
+    await page.keyboard.press('Escape');
+    const hover_row=page.locator('.catalog_row:has(.item[aria-pressed=false])').first();
+    for (const target of ['.item','.star']) {
+      await hover_row.locator(target).hover();
+      await hover_row.evaluate(async row=>Promise.all(row.getAnimations().map(animation=>animation.finished)));
+      assert(await hover_row.evaluate(row=>{
+        const background=el=>getComputedStyle(el).backgroundColor;
+        return background(row)!=='rgba(0, 0, 0, 0)' &&
+          [...row.children].every(el=>background(el)==='rgba(0, 0, 0, 0)');
+      }), 'Hover background must cover both the mod and its star');
+    }
+    await page.click('#filter_toggle');
     await page.click('#reset_filters');
     assert.equal(await page.locator('.item').count(),1);
     await page.keyboard.press('Escape');
@@ -162,7 +174,7 @@ async function testLayout() {
       await page.click('#'+control);
     }
     assert.deepEqual(await page.evaluate(()=>window.reports),[
-      'Original IMM\nInstalled version 2.5.2','Original IMM 2.5.2 is up to date.','Louxav IMM 0.0.12 is up to date.'
+      'Original IMM\nInstalled version 2.5.2','Original IMM 2.5.2 is up to date.','Louxav IMM 0.0.13 is up to date.'
     ]);
     await page.setViewportSize({width:1200,height:700});
     await page.click('#game');
