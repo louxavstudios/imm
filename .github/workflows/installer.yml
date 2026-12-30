@@ -2,7 +2,7 @@ name: Windows installer
 on:
   push:
     branches: [main]
-    paths: [release/0.0.19.txt, .github/workflows/installer.yml]
+    paths: [release/0.0.20.txt, .github/workflows/installer.yml]
   workflow_dispatch:
 permissions:
   contents: read
@@ -46,7 +46,7 @@ jobs:
           python build.py
           if ($LASTEXITCODE) { exit 1 }
           $destination = Join-Path $env:RUNNER_TEMP "IMM Installed"
-          $setup = Start-Process -FilePath .\sdk\dist\IMM-Setup-0.0.19.exe -ArgumentList "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /DIR=`"$destination`"" -Wait -PassThru -WindowStyle Hidden
+          $setup = Start-Process -FilePath .\sdk\dist\IMM-Setup-0.0.20.exe -ArgumentList "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /DIR=`"$destination`"" -Wait -PassThru -WindowStyle Hidden
           if ($setup.ExitCode -ne 0) { throw "Setup failed $($setup.ExitCode)" }
           foreach ($file in "IMM.exe","app.pak","properties.config","python311.dll") {
             if (!(Test-Path (Join-Path $destination $file))) { throw "Missing installed file $file" }
@@ -54,14 +54,14 @@ jobs:
           Write-Host "Silent install passed"
           # Run setup again against the existing installation and verify it launches IMM.
           $log = Join-Path $env:RUNNER_TEMP "imm-upgrade.log"
-          $setup = Start-Process -FilePath .\sdk\dist\IMM-Setup-0.0.19.exe -ArgumentList "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /DIR=`"$destination`" /LOG=`"$log`"" -PassThru -WindowStyle Hidden
+          $setup = Start-Process -FilePath .\sdk\dist\IMM-Setup-0.0.20.exe -ArgumentList "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /DIR=`"$destination`" /LOG=`"$log`"" -PassThru -WindowStyle Hidden
           if (!$setup.WaitForExit(180000)) { throw "Upgrade setup did not finish" }
           if ($setup.ExitCode -ne 0) { throw "Upgrade failed $($setup.ExitCode)" }
           if ((Get-Content -LiteralPath $log -Raw) -notmatch 'Filename: .+\\IMM\.exe') { throw "Upgrade did not relaunch IMM" }
           Write-Host "Upgrade relaunch passed"
           $app = Join-Path $destination "IMM.exe"
           Get-Process -Name IMM -ErrorAction SilentlyContinue | Where-Object Path -EQ $app | Stop-Process -Force
-      - name: Check native map navigation on a disposable copy
+      - name: Check offline map rendering on a disposable copy
         run: |
           $dest=Join-Path $env:RUNNER_TEMP "MapTest"
           Copy-Item -Recurse -LiteralPath (Join-Path $env:RUNNER_TEMP "IMM Installed") -Destination $dest
@@ -72,7 +72,15 @@ jobs:
           with zipfile.ZipFile(path) as z: files={p:z.read(p) for p in z.namelist()}
           # Skip first-run setup and auto-update in this disposable copy only.
           p='ui/pages/app.js'
-          files[p]=files[p].replace(b'safely(startManager)();',b"""setTimeout(()=>document.querySelector('[data-tab="map"]').click(),1000);setTimeout(()=>{const selector=document.querySelector('#terrain');selector.value='/elysium';selector.dispatchEvent(new Event('change'));},5500);""").replace(b'checkMirror(false);',b'')
+          files[p]=files[p].replace(b'safely(startManager)();',b"""
+          request=async (name,args)=>{
+            if(name==='map_data')return {size:2,points:[['cave',.5,.5,0,'']]};
+            if(name==='map_tile')return btoa(String.fromCharCode(0,248,0,0,0,0,0,0).repeat(16384));
+          };
+          setTimeout(()=>document.querySelector('[data-tab="map"]').click(),1000);
+          setTimeout(()=>{const selector=document.querySelector('#terrain');selector.value='/elysium';selector.dispatchEvent(new Event('change'));},3500);
+          setTimeout(()=>{if(document.querySelector('#layers button') && document.querySelector('#terrain').value==='/elysium' && document.querySelector('#map_status').hidden) document.title='Elysium offline ready';},6200);
+          """).replace(b'checkMirror(false);',b'')
           with zipfile.ZipFile(path,'w') as z:
               for p,b in files.items():z.writestr(p,b)
           '@ | python -
@@ -111,10 +119,10 @@ jobs:
                   u.EnumChildWindows(hwnd,child,0)
               return True
           u.EnumWindows(top,0)
-          assert found,'Native map missing or hidden'
+          assert not found,'Unexpected third-party map window'
           print('Map documents',documents)
           assert any('elysium' in t.lower() for t in documents),'Map navigation did not complete'
-          print('Native map visible')
+          print('Offline map ready')
           '@ | python -
           $code=$LASTEXITCODE
           Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue
@@ -122,7 +130,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: IMM-Setup
-          path: sdk/dist/IMM-Setup-0.0.19.exe
+          path: sdk/dist/IMM-Setup-0.0.20.exe
           if-no-files-found: error
   release:
     needs: build
@@ -137,6 +145,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          test -s IMM-Setup-0.0.19.exe
-          sha256sum IMM-Setup-0.0.19.exe > SHA256SUMS.txt
-          gh release create 0.0.19 IMM-Setup-0.0.19.exe SHA256SUMS.txt --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title 0.0.19 --notes "Louxav Studio IMM for Windows x64. Install with IMM-Setup-0.0.19.exe. Requires WebView2 and Icarus. Cheats shows Active once setup is complete. Sentence-case labels and normal spacing. Switch between four worlds and nine outposts in Map. Unsigned installer."
+          test -s IMM-Setup-0.0.20.exe
+          sha256sum IMM-Setup-0.0.20.exe > SHA256SUMS.txt
+          gh release create 0.0.20 IMM-Setup-0.0.20.exe SHA256SUMS.txt --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title 0.0.20 --notes "Louxav Studio IMM for Windows x64. Install with IMM-Setup-0.0.20.exe. Requires WebView2 and Icarus. Local maps and marker filters for all 13 destinations. Edit six balances after closing Icarus. Profile backups included. Unsigned installer."

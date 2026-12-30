@@ -252,6 +252,12 @@ def dispatch(request):
     if action == 'choose':
         return choose()
     root = locate()
+    if action in ('map_data','map_tile'):
+        from server import atlas
+        return atlas.dispatch(root,game_folder(root).parent.parent,SETTINGS.parent/'Maps',request)
+    if action in ('balances','save_balances'):
+        from server import balances
+        return balances.dispatch(request,game_folder(root).parent.parent,ask)
     if action == 'setup_loader':
         from server import loader
         content = game_folder(root).parent.parent

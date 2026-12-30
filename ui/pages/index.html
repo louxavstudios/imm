@@ -2,7 +2,7 @@
 <html lang="en"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="referrer" content="no-referrer"><title>IMM • Louxav Studio</title>
-<link rel="stylesheet" href="style.css"><script defer src="icons.js"></script><script defer src="model.js"></script><script defer src="app.js"></script>
+<link rel="stylesheet" href="style.css"><script defer src="icons.js"></script><script defer src="model.js"></script><script defer src="atlas.js"></script><script defer src="app.js"></script>
 </head><body>
 <div id="titlebar">
 <nav aria-label="Manager views"></nav>
@@ -18,7 +18,7 @@
 <button id="close" data-icon="close" title="Close" aria-label="Close"></button>
 </div></div>
 <div id="menu" hidden>
-<strong>Louxav IMM · 0.0.19</strong>
+<strong>Louxav IMM · 0.0.20</strong>
 <button id="mirror" data-icon="update" title="Check for app updates">Check for app updates</button>
 <a id="releases" data-icon="external" href="https://github.com/louxavstudios/imm/releases/latest" target="_blank" rel="noopener noreferrer" title="View releases">View releases</a>
 <hr><strong>Original IMM</strong>
@@ -52,13 +52,22 @@
 </optgroup>
 </select>
 <a id="map_link" href="https://pindrop.gg/icarus/map" target="_blank" rel="noopener noreferrer">Open PinDrop ↗</a><button id="reload_map" title="Reload the interactive map">Reload</button></div>
-<div id="map_surface" role="status">Loading PinDrop…</div>
+<div id="map_surface">
+<div id="map_layers"><div class="layer_head"><b>Locations</b><button id="layers_all">All</button><button id="layers_none">None</button></div><div id="layers"></div></div>
+<div id="viewport">
+<canvas id="world_map" aria-label="Icarus terrain and location markers"></canvas>
+<button id="layers_toggle" title="Toggle location filters" aria-label="Toggle location filters" data-icon="filter"></button>
+<span id="grid_ref"></span>
+<div id="map_status" role="status">Loading terrain…</div><div id="map_info" hidden></div>
+<div id="zoom"><button id="map_grid" title="Toggle grid" aria-pressed="true">Grid</button><button id="map_out" title="Zoom out">−</button><button id="map_fit" title="Reset view">100%</button><button id="map_in" title="Zoom in">+</button></div>
+</div></div>
 <div class="field_notes"><strong>Field notes</strong><span id="hint"></span><button id="next_hint" title="Next field note">Next →</button></div>
 </div>
 <div id="trainer" hidden>
 <div class="tool_head"><h1>Cheats</h1><span>Experimental</span><a href="https://github.com/UE4SS-RE/RE-UE4SS/releases" target="_blank" rel="noopener noreferrer">UE4SS ↗</a><button id="setup_loader" class="primary" title="Install UE4SS 4 and the IMM companion">Setup</button></div>
 <div id="session" role="status"></div>
 
+<div id="wallet_bar"><select id="wallet_profile" title="Local Steam profile" aria-label="Local Steam profile"></select><span id="wallet_status"></span><button id="wallet_clear" hidden>Discard</button></div>
 <div id="switches"></div>
 <p>For solo play. Back up your save first. Restarting Icarus resets the switches. Crafted items and purchases stay in your save.</p>
 </div>

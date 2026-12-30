@@ -12,7 +12,7 @@ class Process(c.Structure):
                 ('name',w.WCHAR*260)]
 
 
-def processes(content):
+def processes(content, any_path=False):
     kernel=c.WinDLL('kernel32',use_last_error=True)
     kernel.CreateToolhelp32Snapshot.restype=w.HANDLE
     kernel.OpenProcess.restype=w.HANDLE
@@ -27,6 +27,8 @@ def processes(content):
         more=kernel.Process32FirstW(w.HANDLE(handle),c.byref(entry))
         while more:
             if entry.name.lower() in ('icarus.exe','icarus-win64-shipping.exe'):
+                if any_path:
+                    return {entry.pid:entry.name.lower()}
                 process=kernel.OpenProcess(0x1000,False,entry.pid)
                 if process:
                     try:
@@ -40,6 +42,10 @@ def processes(content):
     finally:
         kernel.CloseHandle(w.HANDLE(handle))
     return matches
+
+
+def any_running():
+    return bool(processes(Path('.'),any_path=True))
 
 
 def state(content):

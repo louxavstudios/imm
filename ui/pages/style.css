@@ -138,7 +138,38 @@ img.placeholder{object-fit:cover}
 @media(max-width:1120px){nav button span{display:none}nav button svg{display:block}nav button{padding:0 10px}}
 #atlas,#trainer{background:#171717;border:1px solid #343434;border-radius:14px;overflow:auto;flex:1;min-height:0}
 #atlas{display:flex;flex-direction:column;overflow:hidden}
-#map_surface{display:grid;place-items:center;color:#aaa;border:0;width:100%;flex:1;min-height:0;background:#101415}
+#map_surface{display:flex;flex:1;min-height:0;background:#0c0d0e}
+#map_layers{width:clamp(210px,22vw,286px);background:#191919;border-right:1px solid #343434;overflow:auto;padding:10px}
+#map_surface.collapsed #map_layers{display:none}
+.layer_head,#layers button{display:flex;gap:9px;align-items:center;font-size:13px;padding:9px 10px}
+.layer_head b{margin-right:auto}
+.layer_head button{padding:6px;background:#282828}
+#layers button{width:100%;justify-content:start;border-radius:6px;margin:2px 0;text-align:left;color:#999}
+#layers button[aria-pressed=true],#map_grid[aria-pressed=true]{background:#34312a;color:#ffe499}
+#layers button:hover{background:#383838}
+#layers small{margin-left:auto;font-variant-numeric:tabular-nums}
+#layers svg{width:16px;height:16px}
+#layers button[aria-pressed=false] svg{opacity:.45}
+#viewport{flex:1;min-width:0;position:relative;overflow:hidden;background:radial-gradient(#1d2122,#0d0e0f)}
+#world_map{display:block;width:100%;height:100%;touch-action:none;cursor:grab}
+#world_map:active{cursor:grabbing}
+#zoom,#map_info,#map_status,#layers_toggle,#grid_ref:not(:empty){position:absolute;background:#171819ed;border:1px solid #ffffff26;border-radius:8px;box-shadow:0 3px 10px #0004}
+#layers_toggle{top:12px;left:12px;padding:9px}
+#zoom{bottom:12px;right:12px;display:flex;align-items:center}
+#zoom button{padding:9px 11px}
+#map_fit,#map_grid{font-size:12px}
+#map_status,#map_info{top:50%;left:50%;transform:translate(-50%,-50%);padding:12px;font-size:13px;pointer-events:none}
+#map_info{top:12px;transform:translateX(-50%);max-width:70%}
+#grid_ref:not(:empty){top:12px;right:12px;padding:8px;color:#f4c653;font-weight:600}
+#wallet_bar{display:flex;gap:12px;align-items:center;padding:10px 20px;color:#bbb;font-size:13px;border-bottom:1px solid #343434}
+#wallet_profile{font:inherit;padding:7px;border:1px solid #424242;border-radius:6px;background:#222}
+.wallet{display:flex;flex-wrap:wrap;gap:5px;justify-content:flex-end;max-width:57%;margin-left:auto}
+#switches .wallet button,.amount{font:inherit;font-size:12px;padding:7px 9px;border-radius:6px;margin:0;background:#282828;font-variant-numeric:tabular-nums}
+#switches .wallet button:hover{background:#393939}
+#switches .wallet button.queued{color:#f4c653}
+.amount{box-shadow:inset 0 0 0 1px #f4c653;max-width:100%}
+#switches .wallet+button{margin-left:0}
+@media(max-width:900px){#switches>div:has(.wallet){flex-wrap:wrap}#switches .wallet{order:3;max-width:100%;width:100%;justify-content:flex-start}#switches .wallet+button{margin-left:auto}#wallet_bar{flex-wrap:wrap}}
 .tool_head,.field_notes,#switches>div{display:flex;align-items:center;gap:14px;padding:12px 20px;border-bottom:1px solid #303030}
 .tool_head span,.field_notes strong{color:#f4c653;letter-spacing:normal;font-size:13px;font-weight:500}
 .tool_head a,.field_notes button,#switches button{margin-left:auto;white-space:nowrap;background:#292929;font-size:13px}

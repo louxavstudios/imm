@@ -37,13 +37,17 @@ The source and release history are public so anyone can inspect them. Developers
 
 ## Map
 
-Open **Map** and choose Olympus, Styx, Prometheus, Elysium or one of nine outposts from the dropdown. Complete any PinDrop verification inside the tab. Use **Reload** to retry. Explore PinDrop’s online map, search and marker filters. Look for Eden Station on Elysium or world bosses on Prometheus. [PinDrop](https://pindrop.gg/icarus/map) is a community project using game files. Field notes draw on RocketWerkz’s [Dangerous Horizons](https://store.steampowered.com/app/1648533/), [Great Hunts](https://store.steampowered.com/app/3315290/) and [Week 165 notes](https://store.steampowered.com/news/app/1149460/view/497186173135880617).
+Open **Map** and choose Olympus, Styx, Prometheus, Elysium or one of nine outposts from the dropdown. IMM reads the terrain tiles and markers from your installed game. The first load can take a moment and needs temporary disk space. Scroll to zoom, drag to pan, and click a marker for its grid cell. Filters control which locations appear. Some mission and procedural locations may be absent. **Open PinDrop** opens the community map in your browser. Field notes draw on RocketWerkz’s [Dangerous Horizons](https://store.steampowered.com/app/1648533/), [Great Hunts](https://store.steampowered.com/app/3315290/) and [Week 165 notes](https://store.steampowered.com/news/app/1149460/view/497186173135880617).
 
 ## Cheats (experimental)
 
 For solo play only. Back up your saves. Launch Icarus and choose **Cheats → Setup**. IMM downloads and verifies [UE4SS 4.0.0](https://github.com/UE4SS-RE/RE-UE4SS/releases/tag/v4.0.0) if needed and installs the companion. Restart Icarus once. To uninstall, close the game and remove only the `Icarus/Binaries/Win64/ue4ss/Mods/LouxavIMM` folder.
 
 Switches reset on game restart. Reopen the crafting, Workshop or Biolab screen after changing costs. Requirements such as research prerequisites, missions and DLC still apply. Godmode adjusts damage, regeneration and survival consumption. Unlimited Durability adjusts tool wear. Set these before dropping into a prospect. Re-enter to refresh starting stats. These controls are unverified in live gameplay. An **On** status confirms a data edit, not a guarantee against death, resource loss or item wear. Restart the game if a change fails.
+
+### Edit local balances
+
+In Cheats, select your Steam profile and click a balance next to Free Workshop or Free Biolab. Enter saves a pending amount and Escape cancels the edit. The switches can stay off. Leave IMM open, exit Icarus normally and confirm the amounts in Windows. Closing IMM before the game discards pending edits. A copy of Profile.json is kept in the profile’s IMM Backups folder. Steam Cloud can resync saves, so check your balances on the next launch.
 
 ## FreeBuild conflict
 

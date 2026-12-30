@@ -71,66 +71,6 @@ def patch_edk(source):
             '        CloseHandle(immModalThread);\n'
             '    }\n'
             '    PyEval_RestoreThread(_pyThreadState);')
-    # PinDrop needs a top-level document for its verification page. The second
-    # controller never receives any of IMM's Python or window bindings.
-    anchor = '    w.bind("invokeBridge",'
-    replace(anchor, r"""
-    HWND mapHost = nullptr;
-    std::unique_ptr<webview::webview> atlas;
-    RECT mapRect = {};
-    bool mapStarting = false;
-    static const char* const mapPaths[] = {"/embed", "/styx", "/prometheus", "/elysium", "/arcwood", "/iceholm", "/tecton", "/holdfast", "/everbark", "/cactus", "/arcticus", "/frostfall", "/aquatica-isle"};
-    int selectedMap = 0;
-    auto navigateMap = [&]() {
-        atlas->navigate(std::string("https://pindrop.gg/icarus/map") + mapPaths[selectedMap]);
-    };
-    auto layoutMap = [&]() {
-        if (!atlas || !IsWindow(mapHost)) return;
-        bool visible = mapRect.right > 0 && mapRect.bottom > 0;
-        SetWindowPos(mapHost, HWND_TOP, mapRect.left, mapRect.top,
-                     mapRect.right, mapRect.bottom,
-                     SWP_NOACTIVATE | (visible ? SWP_SHOWWINDOW : SWP_HIDEWINDOW));
-        atlas->imm_resize_map(visible);
-    };
-    w.bind("immMap", [&](std::string req) -> std::string {
-        int x=0, y=0, width=0, height=0, reload=0, terrain=0;
-        if (std::sscanf(req.c_str(), "[%d,%d,%d,%d,%d,%d]", &x,&y,&width,&height,&reload,&terrain)!=6 ||
-            terrain<0 || terrain>=static_cast<int>(sizeof(mapPaths)/sizeof(mapPaths[0])))
-            return "false";
-        const bool changed = selectedMap != terrain;
-        selectedMap = terrain;
-        mapRect = RECT{x,y,width,height};
-        if (atlas) {
-            layoutMap();
-            if (changed || reload) navigateMap();
-        } else if (!mapStarting && width>0 && height>0) {
-            mapStarting=true;
-            w.dispatch([&]() {
-                // Construct outside the WebMessageReceived callback.
-                mapHost = CreateWindowExW(0,L"STATIC",L"IMM Map",
-                    WS_CHILD | WS_CLIPCHILDREN | WS_CLIPSIBLINGS,
-                    mapRect.left,mapRect.top,mapRect.right,mapRect.bottom,
-                    hwnd,nullptr,GetModuleHandle(nullptr),nullptr);
-                if (mapHost) {
-                    SetPropW(mapHost,L"IMM_Atlas",reinterpret_cast<HANDLE>(1));
-                    auto next = std::make_unique<webview::webview>(false,&mapHost);
-                    if (next->imm_resize_map(true)) {
-                        atlas=std::move(next);
-                        layoutMap();
-                        navigateMap();
-                    } else {
-                        DestroyWindow(mapHost);
-                        mapHost=nullptr;
-                    }
-                }
-                mapStarting=false;
-                if (!atlas) w.eval("window.mapUnavailable()");
-            });
-        }
-        return "true";
-    });
-""" + anchor)
-    replace('#include <atomic>', '#include <atomic>\n#include <memory>\n#include <cstdio>')
     # Register WebView initialization scripts before the first navigation.
     start = source.index('    if (useSplash) {')
     end = source.index('    // 3. Create the JS', start)

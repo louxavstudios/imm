@@ -39,7 +39,6 @@ const menu=find('#menu');
 function toggleMenu(open) {
   if (open) toggleFilters(false);
   menu.hidden=!open;
-  if (active==='map') layoutMap();
   find('#help').setAttribute('aria-expanded',String(open));
 }
 find('#help').onclick=()=>toggleMenu(menu.hidden);
@@ -233,9 +232,8 @@ function render() {
   find('main > section').hidden=active==='map'||active==='cheats';
   find('#atlas').hidden=active!=='map';
   find('#trainer').hidden=active!=='cheats';
-  layoutMap();
-  if (active==='map') return;
-  if (active==='cheats') {syncCheats();return;}
+  if (active==='map') {layoutMap();return;}
+  if (active==='cheats') {syncCheats();if(!wallet_loaded)loadWallet();return;}
   if (!data) return;
   const term=search.value.toLowerCase().trim();
   let items=displayedItems().filter(item=>[item.name,item.author,item.description].join(' ').toLowerCase().includes(term));
@@ -450,22 +448,9 @@ async function openReadme(item) {
   }
 }
 async function openManager() {await request('manager');await report('Original IMM opened. Refresh the library after making changes.');}
-const surface=find('#map_surface');
-window.mapUnavailable=()=>{surface.textContent='Map unavailable. Try Reload or Open PinDrop.';};
 const terrain=find('#terrain');
 const map_base='https://pindrop.gg/icarus/map';
-let map_open=false;
-function layoutMap(reload=false) {
-  const visible=active==='map' && find('#menu').hidden;
-  if (!visible && !map_open) return;
-  map_open=visible;
-  if (!window.immMap) return window.mapUnavailable();
-  const rect=surface.getBoundingClientRect();
-  const bounds=visible?[rect.x,rect.y,rect.width,rect.height].map(n=>Math.round(n*window.devicePixelRatio)):[0,0,0,0];
-  window.immMap(...bounds,Number(reload),terrain.selectedIndex).catch(window.mapUnavailable);
-}
-new ResizeObserver(()=>layoutMap()).observe(surface);
-window.addEventListener('resize',()=>layoutMap());
+const layoutMap=createAtlas(find,request);
 find('#reload_map').onclick=()=>layoutMap(true);
 const notes=[
   'Elysium · Find Eden Station pads for access to the mission hub.',
@@ -484,6 +469,91 @@ function selectMap() {
 terrain.onchange=selectMap;
 selectMap();
 find('#next_hint').onclick=()=>{note_index=(note_index+1)%notes.length;find('#hint').textContent=notes[note_index];};
+
+const account=find('#wallet_profile'), wallet_status=find('#wallet_status');
+const balances={}, changes={};
+let wallet_loaded=false, editing_account='', saving=false;
+const currencies={
+  workshop:{Credits:'Ren',Exotic1:'Exotics',Exotic_Red:'Stabilized exotics',Biomass:'Legendary biomass',Exotic_Uranium:'Uranium rods'},
+  biolab:{Licence:'Legendary license'}
+};
+function updateWallet(){
+  const count=Object.keys(changes).length;
+  account.disabled=!!count||saving;
+  find('#wallet_clear').hidden=!count;
+  wallet_status.textContent=count?'Keep IMM open. Confirm '+count+' balance '+(count===1?'change':'changes')+' after exiting Icarus.':'Select an amount to edit your local save. Changes apply after exiting Icarus.';
+  for(const [key,{button,name}] of Object.entries(balances)){
+    button.textContent=name+'  '+(changes[key]??balances[key].value).toLocaleString();
+    button.classList.toggle('queued',Object.hasOwn(changes,key));
+  }
+}
+function addWallet(row,group){
+  if(!currencies[group])return;
+  const wrap=element('div','',row);
+  wrap.className='wallet';
+  for(const [key,name] of Object.entries(currencies[group])){
+    const button=element('button',name,wrap);
+    button.className='balance';
+    button.disabled=true;
+    button.title='Set '+name+' in your local profile';
+    balances[key]={button,name,value:0};
+    button.onclick=()=>{
+      const input=document.createElement('input');
+      input.setAttribute('aria-label',name);
+      input.type='text';input.inputMode='numeric';input.maxLength=10;
+      input.value=String(changes[key]??balances[key].value);
+      input.className='amount';
+      input.style.width=Math.max(112,button.offsetWidth)+'px';
+      button.replaceWith(input);
+      let done=false;
+      function finish(save){
+        if(done)return;
+        done=true;
+        if(save){
+          if(!/^[0-9]+$/.test(input.value)||Number(input.value)>2147483647){
+            report('Enter a whole number between 0 and 2,147,483,647.',true);
+          }else if(Number(input.value)===balances[key].value)delete changes[key];
+          else changes[key]=Number(input.value);
+        }
+        input.replaceWith(button);updateWallet();
+      }
+      input.onblur=()=>finish(true);
+      input.onkeydown=e=>{
+        e.stopPropagation();
+        if(e.key==='Escape'||e.key==='Enter'){e.preventDefault();finish(e.key==='Enter');button.focus();}
+      };
+      input.focus();input.select();
+    };
+  }
+}
+find('#wallet_clear').onclick=()=>{for(const k in changes)delete changes[k];updateWallet();};
+async function loadWallet(id=''){
+  if(Object.keys(changes).length||saving)return;
+  wallet_loaded=true;
+  account.disabled=true;
+  for(const entry of Object.values(balances))entry.button.disabled=true;
+  try{
+    const result=await request('balances',{account:id});
+    account.replaceChildren();
+    for(const value of result.accounts)element('option','Steam · '+value,account).value=value;
+    account.value=editing_account=result.account;
+    for(const [key,entry] of Object.entries(balances)){
+      entry.value=result.values[key];entry.button.disabled=false;
+    }
+    updateWallet();
+  }catch(error){wallet_status.textContent=error.message;wallet_loaded=false;}
+}
+account.onchange=()=>loadWallet(account.value);
+async function saveWallet(){
+  if(saving||!Object.keys(changes).length)return;
+  saving=true;
+  try{
+    const message=await request('save_balances',{account:editing_account,changes});
+    for(const k in changes)delete changes[k];
+    await report(message);
+  }catch(error){await report(error.message,true);}
+  finally{saving=false;wallet_loaded=false;}
+}
 
 const options_game={
   build:['Free Build','Remove ingredient and resource costs from recipes.'],
@@ -521,6 +591,7 @@ for (const [key,[name,help]] of Object.entries(options_game)) {
   const copy=element('div','',row);
   element('strong',name,copy);
   element('small',help,copy);
+  addWallet(row,key);
   const toggle=element('button','Off',row);
   toggle.disabled=true;
   toggle.setAttribute('role','switch');
@@ -618,6 +689,11 @@ function gameState(state) {
   const labels={idle:'Launch Icarus',starting:'Launching...',running:'Stop Icarus',stopping:'Stopping...'};
   if (!Object.hasOwn(labels,state)) return;
   if (game_state!==state) game_deadline=Date.now()+(state==='starting'?180000:20000);
+  if(state==='idle' && game_state!=='idle'){
+    wallet_loaded=false;
+    document.querySelector('.amount')?.blur();
+    saveWallet();
+  }
   game_state=state;
   const cheats_tab=find('[data-tab="cheats"]');
   cheats_tab.disabled=state!=='running';
@@ -740,7 +816,7 @@ async function checkMirror(manual) {
       }
       if (result.status==='error') throw Error(result.error);
       if (result.status==='current' || result.status==='deferred') {
-        if (manual && result.status==='current') await report('Louxav IMM 0.0.19 is up to date.');
+        if (manual && result.status==='current') await report('Louxav IMM 0.0.20 is up to date.');
         return;
       }
       await new Promise(resolve=>setTimeout(resolve,650));

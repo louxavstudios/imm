@@ -18,8 +18,8 @@ async function testLayout() {
       other.files={mapValue:{fields:{exmodz:{stringValue:'https://github.com/a/b'}}}};
       const library={extracted:{mods:[mod]},database:{documents:[{fields},{fields:other}]},details:{mining:{localReadme:true}},packages:[],warnings:[],history:''};
       const config={mods:[{name:'Better mining',author:'Example',version:'1.0'},{name:'Missing mod',author:'B'}],options:[]};
-      window.bounds=[];
-      window.immMap=async(...args)=>window.bounds.push(args);
+      window.maps=[];
+      window.tile=btoa(String.fromCharCode(0,248,0,0,0,0,0,0).repeat(16384));
       window.game_status='idle';
       window.reports=[];
       window.reader_calls=[];
@@ -28,6 +28,13 @@ async function testLayout() {
       window.installed=[];
       window.download_result=null;
       window.invokeBridge=async req=>{
+        if(req.action==='map_data'){
+          window.maps.push(req.terrain);
+          return {result:{size:2,token:'fixture',points:[['cave',.5,.5,12,'']]}};
+        }
+        if(req.action==='map_tile')return {result:window.tile};
+        if(req.action==='balances') return {result:{accounts:['123'],account:'123',values:{Credits:5,Exotic1:3,Exotic_Red:2,Biomass:4,Exotic_Uranium:8,Licence:1}}};
+        if(req.action==='save_balances'){window.saved_wallet=req;return {result:'Saved'};}
         if (req.action==='cheats') {
           if (window.loader_missing) return {result:{ready:false,installed:false,message:'Setup needed'}};
           if (req.toggle) window.checked_key=req.toggle;
@@ -63,19 +70,23 @@ async function testLayout() {
     assert.equal(await cheats_tab.getAttribute('title'),'Launch Icarus to use');
     await page.click('[data-tab="map"]');
     assert(await page.isVisible('#map_surface'));
-    assert(await page.evaluate(()=>window.bounds.at(-1)[2]>800));
+    await page.waitForSelector('#layers button');
+    assert(await page.evaluate(()=>document.querySelector('#world_map').getContext('2d').getImageData(600,225,1,1).data[0]>150));
+    await page.click('#map_in');
+    assert.equal(await page.innerText('#map_fit'),'150%');
+    await page.click('#layers_none');
+    assert.equal(await page.locator('#layers [aria-pressed=true]').count(),0);
+    await page.click('#layers_all');
     const maps=["","/styx","/prometheus","/elysium","/arcwood","/iceholm","/tecton","/holdfast","/everbark","/cactus","/arcticus","/frostfall","/aquatica-isle"];
     assert.equal(await page.locator('#terrain option').count(),maps.length);
     for (const [index,path] of maps.entries()) {
       await page.selectOption('#terrain',{index});
-      assert.equal(await page.evaluate(()=>window.bounds.at(-1)[5]),index);
+      assert.equal(await page.evaluate(()=>window.maps.at(-1)),path);
       assert.equal(await page.getAttribute('#map_link','href'),'https://pindrop.gg/icarus/map'+path);
     }
     await page.click('#reload_map');
-    assert(await page.evaluate(()=>window.bounds.some(b=>b[4]===1 && b[5]===12)));
-    assert(await page.evaluate(()=>window.bounds.some(b=>b[4]===1)));
+    assert.equal(await page.evaluate(()=>window.maps.at(-1)),'/aquatica-isle');
     await page.click('[data-tab="catalog"]');
-    assert.equal(await page.evaluate(()=>window.bounds.at(-1)[2]),0);
     assert.equal(await page.locator('.item').count(),1);
     assert((await page.locator('.item').first().innerText()).includes('Better mining'));
     assert.equal(await page.locator('#titlebar #filter_toggle').count(),0);
@@ -204,7 +215,7 @@ async function testLayout() {
       await page.click('#'+control);
     }
     assert.deepEqual(await page.evaluate(()=>window.reports),[
-      'Original IMM\nInstalled version 2.5.2','Original IMM 2.5.2 is up to date.','Louxav IMM 0.0.19 is up to date.'
+      'Original IMM\nInstalled version 2.5.2','Original IMM 2.5.2 is up to date.','Louxav IMM 0.0.20 is up to date.'
     ]);
     await page.setViewportSize({width:1200,height:700});
     await page.click('#game');
@@ -228,12 +239,20 @@ async function testLayout() {
     await page.waitForSelector('#setup_loader:disabled');
     assert(await page.evaluate(()=>document.querySelector('#trainer').clientWidth>innerWidth*0.9));
     assert.equal(await page.locator('[role=switch]').count(),5);
+    assert.equal(await page.locator('.balance').count(),6);
+    await page.locator('.balance').first().click();
+    await page.fill('.amount','240');
+    await page.press('.amount','Enter');
+    assert.equal(await page.locator('.queued').count(),1);
+    assert(!(await page.evaluate(()=>window.saved_wallet)));
     await page.getByRole('switch',{name:'Free Build'}).click();
     await page.waitForSelector('[role=switch][aria-checked=true]');
     await page.click('#game');
     await page.waitForSelector('#game[data-state=idle]');
     assert(await cheats_tab.isDisabled());
     assert(!(await page.isVisible('#trainer')));
+    await page.waitForFunction(()=>window.saved_wallet);
+    assert.deepEqual(await page.evaluate(()=>window.saved_wallet.changes),{Credits:240});
     assert.deepEqual(errors,[]);
     // Exercise the exact modal template and renderer that the EDK builder embeds.
     const fs=require('node:fs');
