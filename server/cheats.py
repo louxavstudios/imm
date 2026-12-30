@@ -19,7 +19,7 @@ def items(root):
         label=row.get('DisplayName','')
         if label.startswith('NSLOCTEXT('):
             try:
-                label=json.loads('['+label[11:-1]+']')[-1]
+                label=json.loads('['+label[len('NSLOCTEXT('):-1]+']')[-1]
             except ValueError:
                 label=''
         labels[row['Name']]=label

@@ -35,7 +35,7 @@ async function testLayout() {
         if(req.action==='map_tile')return {result:window.tile};
         if(req.action==='balances') return {result:{accounts:['123'],names:{'123':'Pilot'},account:'123',values:{Credits:5,Exotic1:3,Exotic_Red:2,Biomass:4,Exotic_Uranium:8,Licence:1}}};
         if(req.action==='save_balances'){window.saved_wallet=req;return {result:'Saved'};}
-        if(req.action==='items') return {result:{Concrete_Wall:'Concrete Wall',Wood:'Wood'}};
+        if(req.action==='items') return {result:{Concrete_Wall:'Concrete Wall',Wood:'Wood',Uranium_Raw:'Raw Uranium',Uranium_Rod:'Uranium Rod'}};
         if(req.action==='give_item'){window.gift=req.item;return {result:null};}
         if (req.action==='cheats') {
           if (window.loader_missing) return {result:{ready:false,installed:false,message:'Setup needed'}};
@@ -217,7 +217,7 @@ async function testLayout() {
       await page.click('#'+control);
     }
     assert.deepEqual(await page.evaluate(()=>window.reports),[
-      'Original IMM\nInstalled version 2.5.2','Original IMM 2.5.2 is up to date.','Louxav IMM 0.0.23 is up to date.'
+      'Original IMM\nInstalled version 2.5.2','Original IMM 2.5.2 is up to date.','Louxav IMM 0.0.24 is up to date.'
     ]);
     await page.setViewportSize({width:1200,height:700});
     await page.click('#game');
@@ -242,6 +242,11 @@ async function testLayout() {
     assert(await page.evaluate(()=>document.querySelector('#trainer').clientWidth>innerWidth*0.9));
     assert.equal(await page.locator('[role=switch]').count(),5);
     await page.getByText('Search Item',{exact:true}).click();
+    for(const [query,key] of [['uranium ore','Uranium_Raw'],['uranium rods','Uranium_Rod'],['concrete walls','Concrete_Wall']]){
+      await page.fill('#item_menu input',query);
+      await page.waitForSelector('#item_menu button');
+      assert((await page.locator('#item_menu button').first().innerText()).includes(key));
+    }
     await page.fill('#item_menu input','concrete');
     await page.locator('#item_menu button').first().click();
     await page.waitForFunction(()=>window.gift==='Concrete_Wall');
