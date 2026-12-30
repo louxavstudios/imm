@@ -29,8 +29,9 @@ async function testLayout() {
       window.download_result=null;
       window.invokeBridge=async req=>{
         if (req.action==='cheats') {
+          if (window.loader_missing) return {result:{ready:false,installed:false,message:'Setup needed'}};
           if (req.toggle) window.checked_key=req.toggle;
-          return {result:{ready:true,message:'Connected',states:{[window.checked_key]:'on'}}};
+          return {result:{ready:true,installed:true,message:'Connected',states:{[window.checked_key]:'on'}}};
         }
         if (req.action==='game_status') return {result:window.game_status};
         if (req.action==='game') return {result:'starting'};
@@ -203,7 +204,7 @@ async function testLayout() {
       await page.click('#'+control);
     }
     assert.deepEqual(await page.evaluate(()=>window.reports),[
-      'Original IMM\nInstalled version 2.5.2','Original IMM 2.5.2 is up to date.','Louxav IMM 0.0.18 is up to date.'
+      'Original IMM\nInstalled version 2.5.2','Original IMM 2.5.2 is up to date.','Louxav IMM 0.0.19 is up to date.'
     ]);
     await page.setViewportSize({width:1200,height:700});
     await page.click('#game');
@@ -214,6 +215,17 @@ async function testLayout() {
     assert.equal(await page.locator('#game span').innerText(),'Stop Icarus');
     await cheats_tab.click();
     assert(await page.isVisible('#trainer a + #setup_loader'));
+    await page.waitForSelector('#setup_loader:disabled');
+    assert.equal(await page.innerText('#setup_loader'),'Active');
+    assert(await page.evaluate(()=>[...document.querySelectorAll('.tool_head span,.field_notes strong')].every(node=>{
+      const style=getComputedStyle(node);
+      return style.letterSpacing==='normal' && style.textTransform==='none';
+    })));
+    await page.evaluate(()=>window.loader_missing=true);
+    await page.waitForSelector('#setup_loader:enabled');
+    assert.equal(await page.innerText('#setup_loader'),'Setup');
+    await page.evaluate(()=>window.loader_missing=false);
+    await page.waitForSelector('#setup_loader:disabled');
     assert(await page.evaluate(()=>document.querySelector('#trainer').clientWidth>innerWidth*0.9));
     assert.equal(await page.locator('[role=switch]').count(),5);
     await page.getByRole('switch',{name:'Free Build'}).click();

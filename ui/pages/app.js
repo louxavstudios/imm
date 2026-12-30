@@ -502,6 +502,7 @@ async function syncCheats(change={}) {
   try {
     const result=await request('cheats',change);
     ready=result.ready;
+    if (!installing_loader) showSetupState(result.installed);
     status.textContent=result.message;
     for (const [key,control] of Object.entries(switches)) {
       const value=result.states?.[key];
@@ -529,6 +530,11 @@ for (const [key,[name,help]] of Object.entries(options_game)) {
   switches[key]=toggle;
 }
 const setup_loader=find('#setup_loader');
+function showSetupState(installed) {
+  setup_loader.disabled=Boolean(installed);
+  setup_loader.textContent=installed?'Active':'Setup';
+  setup_loader.title=installed?'UE4SS and the IMM companion are installed':'Install UE4SS 4 and the IMM companion';
+}
 setup_loader.onclick=safely(async()=>{
   if (installing_loader||busy) return;
   installing_loader=true;
@@ -544,9 +550,8 @@ setup_loader.onclick=safely(async()=>{
     }
   } finally {
     installing_loader=false;
-    setup_loader.disabled=false;
-    setup_loader.textContent='Setup';
-    syncCheats();
+    showSetupState(false);
+    await syncCheats();
   }
 });
 setInterval(()=>syncCheats(),1200);
@@ -735,7 +740,7 @@ async function checkMirror(manual) {
       }
       if (result.status==='error') throw Error(result.error);
       if (result.status==='current' || result.status==='deferred') {
-        if (manual && result.status==='current') await report('Louxav IMM 0.0.18 is up to date.');
+        if (manual && result.status==='current') await report('Louxav IMM 0.0.19 is up to date.');
         return;
       }
       await new Promise(resolve=>setTimeout(resolve,650));

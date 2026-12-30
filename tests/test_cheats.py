@@ -11,10 +11,10 @@ class Companion(unittest.TestCase):
             loader = Path(root)/'Binaries/Win64/ue4ss'
             def check(**args):
                 return cheats.control(Path(root)/'Content', args)
-            self.assertFalse(check()['install'])
+            self.assertFalse(check()['installed'])
             loader.mkdir(parents=True)
             (loader/'UE4SS.dll').touch()
-            self.assertTrue(check()['install'])
+            self.assertFalse(check()['installed'])
             (loader/'Mods').mkdir()
             (loader.parent/'dwmapi.dll').touch()
             (loader.parent/'Icarus-Win64-Shipping.exe').touch()
@@ -23,9 +23,13 @@ class Companion(unittest.TestCase):
             mock.start()
             self.addCleanup(mock.stop)
             setup.install(Path(root)/'Content')
+            self.assertTrue(check()['installed'])
             self.assertFalse(check()['ready'])
             mod = loader/'Mods/LouxavIMM'
             self.assertTrue((mod/'enabled.txt').is_file())
+            (mod/'enabled.txt').unlink()
+            self.assertFalse(check()['installed'])
+            (mod/'enabled.txt').touch()
             self.assertNotIn('@DIR@',(mod/'Scripts/main.lua').read_text(encoding='utf8'))
             status = channel/'status.txt'
             status.write_text('42 00000')

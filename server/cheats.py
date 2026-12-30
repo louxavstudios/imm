@@ -14,12 +14,14 @@ def channel():
 def control(content, request):
     loader = content.parent / 'Binaries/Win64/ue4ss'
     folder = loader / 'Mods/LouxavIMM'
-    def offline(message, install=False):
-        return dict(ready=False, message=message, install=install)
+    def offline(message, installed=False):
+        return dict(ready=False, message=message, installed=installed)
     if not (loader / 'UE4SS.dll').is_file():
         return offline('Click Setup to install UE4SS 4 and the IMM companion, then restart Icarus.')
-    if not folder.exists():
-        return offline('UE4SS detected. Click Setup to install the IMM companion.', True)
+    if not (loader.parent/'dwmapi.dll').is_file():
+        return offline('UE4SS installation incomplete. Check the game folder for dwmapi.dll.')
+    if not (folder/'enabled.txt').is_file() or not (folder/'Scripts/main.lua').is_file():
+        return offline('UE4SS detected. Click Setup to install the IMM companion.')
     if (folder/'user-channel.txt').is_file():
         folder = channel()
     status = folder / 'status.txt'
@@ -30,7 +32,7 @@ def control(content, request):
         if not re.fullmatch(r'\d+', session) or not re.fullmatch('[01E]{5}', flags):
             raise ValueError
     except (OSError, ValueError):
-        return offline('Waiting for the companion. Restart Icarus after installation and check that UE4SS 4 loaded LouxavIMM.')
+        return offline('Waiting for the companion. Restart Icarus after installation and check that UE4SS 4 loaded LouxavIMM.', installed=True)
     path = folder / 'request.txt'
     desired = '00000'
     if path.exists():
@@ -52,7 +54,7 @@ def control(content, request):
     message = 'Connected · On confirms a game data change. Reopen crafting or shop screens to refresh costs.'
     if 'E' in flags:
         message = 'Some data could not be changed. Check UE4SS.log and restart Icarus to clear partial changes.'
-    return dict(ready=True, states=states, message=message)
+    return dict(ready=True, installed=True, states=states, message=message)
 
 
 LUA = r"""
