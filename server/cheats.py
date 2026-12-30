@@ -1,10 +1,92 @@
-"""Optional UE4SS 4 companion. Only exchange fixed flags with the running game."""
+"""Optional UE4SS 4 companion. Exchange switches and validated item requests with the running game."""
 from pathlib import Path
 import os
 import re
 import time
 
-KEYS = ('build', 'workshop', 'biolab', 'god', 'wear', 'carry')
+KEYS = ('build', 'workshop', 'biolab', 'god', 'wear')
+
+
+def items(root):
+    import json
+    def rows(name):
+        path=root/'data'/name
+        if not path.is_file():
+            raise ValueError('Refresh the extracted Icarus game data to load items.')
+        return json.loads(path.read_text(encoding='utf-8-sig'))['Rows']
+    labels={}
+    for row in rows('Traits/D_Itemable.json'):
+        label=row.get('DisplayName','')
+        if label.startswith('NSLOCTEXT('):
+            try:
+                label=json.loads('['+label[11:-1]+']')[-1]
+            except ValueError:
+                label=''
+        labels[row['Name']]=label
+    names={r['Name']:labels.get(r.get('Itemable',{}).get('RowName')) for r in rows('Items/D_ItemsStatic.json')}
+    result={}
+    for row in rows('Items/D_ItemTemplate.json'):
+        key=row['Name']
+        if re.fullmatch(r'[A-Za-z0-9_]+',key):
+            result[key]=names.get(row.get('ItemStaticData',{}).get('RowName',key)) or key.replace('_',' ')
+    return result
+
+
+def quantity(label):
+    import subprocess
+    shell=Path(os.environ['SystemRoot'])/'System32/WindowsPowerShell/v1.0/powershell.exe'
+    script="""Add-Type -AssemblyName Microsoft.VisualBasic
+    [Microsoft.VisualBasic.Interaction]::InputBox($env:IMM_ITEM, 'Give Item - Quantity (1 to 999)', '1')"""
+    value=subprocess.check_output([str(shell),'-NoProfile','-Command',script],
+        env={**os.environ,'IMM_ITEM':label},creationflags=subprocess.CREATE_NO_WINDOW,text=True).strip()
+    if not value:
+        return None
+    if not re.fullmatch('[1-9][0-9]{0,2}',value):
+        raise ValueError('Enter a whole number from 1 to 999.')
+    return int(value)
+
+
+def give(root,content,key):
+    import secrets
+    catalog=items(root)
+    if key not in catalog:
+        raise ValueError('Unknown item template.')
+    session=control(content,{}).get('session')
+    if not session:
+        raise ValueError('Connect the IMM companion first.')
+    amount=quantity(catalog[key]+' ('+key+')')
+    if amount is None:
+        return None
+    if control(content,{}).get('session')!=session:
+        raise ValueError('Icarus session changed. Choose the item again.')
+    folder=content.parent/'Binaries/Win64/ue4ss/Mods/LouxavIMM'
+    if (folder/'user-channel.txt').is_file():
+        folder=channel()
+    token=secrets.token_hex(12)
+    temp=folder/(token+'.tmp')
+    target=folder/'give.txt'
+    temp.write_text(f'{session} {token} {key} {amount}',encoding='ascii')
+    try:
+        temp.rename(target)
+    finally:
+        temp.unlink(missing_ok=True)
+    for _ in range(80):
+        time.sleep(.1)
+        try:
+            result=(folder/'given.txt').read_text('ascii').split()
+        except OSError:
+            continue
+        if result[:1]==[token] and len(result)==2:
+            target.unlink(missing_ok=True)
+            if result[1]=='ok':
+                return 'Request sent. Check your inventory.'
+            raise ValueError('Icarus could not process the request. Enter a solo or locally hosted prospect and check UE4SS.log.')
+    try:
+        if target.read_text('ascii').startswith(f'{session} {token} '):
+            target.unlink()
+    except OSError:
+        pass
+    raise ValueError('No confirmation from Icarus. Check inventory before retrying.')
 
 
 def channel():
@@ -22,8 +104,8 @@ def control(content, request):
         return offline('UE4SS installation incomplete. Check the game folder for dwmapi.dll.')
     if not (folder/'enabled.txt').is_file() or not (folder/'Scripts/main.lua').is_file():
         return offline('UE4SS detected. Click Setup to install the IMM companion.')
-    if '-- IMM live carry v2' not in (folder/'Scripts/main.lua').read_text(encoding='utf8'):
-        return dict(ready=False,installed=False,upgrade=True,message='Update the IMM companion for crafting and carry changes, then restart Icarus.')
+    if '-- IMM items v3' not in (folder/'Scripts/main.lua').read_text(encoding='utf8'):
+        return dict(ready=False,installed=False,upgrade=True,message='Update the IMM companion for Give Item and Godmode, then restart Icarus.')
     if (folder/'user-channel.txt').is_file():
         folder = channel()
     status = folder / 'status.txt'
@@ -31,17 +113,17 @@ def control(content, request):
         if abs(time.time() - status.stat().st_mtime) > 8:
             raise ValueError
         session, flags, *details = status.read_text('ascii').strip().split()
-        if 'live2' not in details:
+        if 'items3' not in details:
             return offline('Restart Icarus to load the updated companion.', installed=True)
-        if not re.fullmatch(r'\d+', session) or not re.fullmatch('[01E]{6}', flags):
+        if not re.fullmatch(r'\d+', session) or not re.fullmatch('[01E]{5}', flags):
             raise ValueError
     except (OSError, ValueError):
         return offline('Waiting for the companion. Restart Icarus after installation and check that UE4SS 4 loaded LouxavIMM.', installed=True)
     path = folder / 'request.txt'
-    desired = '000000'
+    desired = '00000'
     if path.exists():
         raw = path.read_text('ascii').strip()
-        if re.fullmatch(session + ' [01]{6}', raw):
+        if re.fullmatch(session + ' [01]{5}', raw):
             desired = raw.split()[1]
     if 'toggle' in request:
         i = KEYS.index(request['toggle'])
@@ -58,18 +140,18 @@ def control(content, request):
     message = 'Connected · On confirms a game data change. Reopen crafting or shop screens to refresh costs.'
     if 'batch_error' in details:
         message = 'Free crafting is active but batch processing is unavailable. Check UE4SS.log.'
-    if flags[5]=='E':
-        message = 'Carry capacity could not be verified. Enter a solo prospect and toggle Unlimited Carry off and on.'
-    elif 'E' in flags:
+    if 'refill_error' in details:
+        message='Godmode is partial. Live survival refills require a supported solo or host session.'
+    if 'E' in flags:
         message = 'Some data could not be changed. Check UE4SS.log and restart Icarus to clear partial changes.'
-    return dict(ready=True, installed=True, states=states, message=message)
+    return dict(ready=True, session=session, installed=True, states=states, message=message)
 
 
 LUA = r"""
--- IMM live carry v2
+-- IMM items v3
 local dir = [==[@DIR@]==]
 local session = tostring(os.time())
-local states = {"0","0","0","0","0","0"}
+local states = {"0","0","0","0","0"}
 local saved = {}
 local function find(name)
     for _,dt in ipairs(FindAllOf("DataTable") or {}) do
@@ -141,41 +223,6 @@ local function stats(values, cache, enable)
     end
 end
 
-local carryTarget
-local function carry(enable)
-    local key={Value=FName("BaseWeightCapacity_+")}
-    local bonus={[key]=1000000}
-    local function read(component)
-        local ok,value=pcall(function() return component:GetStat(key) end)
-        if not ok then value=component:GetStat(key,true) end
-        assert(type(value)=="number","Missing live capacity")
-        return value
-    end
-    local controller=require("UEHelpers").GetPlayerController()
-    local pawn=controller and controller:IsValid() and controller.Pawn
-    local component=pawn and pawn:IsValid() and pawn.StatContainer
-    if carryTarget and (not enable or not carryTarget:IsValid() or not component or
-            not component:IsValid() or component:GetAddress()~=carryTarget:GetAddress()) then
-        if carryTarget:IsValid() then
-            carryTarget:RemoveStats_BP(bonus)
-            assert(read(carryTarget)<1000000,"Could not remove carry bonus")
-        end
-        carryTarget=nil
-    end
-    if not enable then return end
-    assert(component and component:IsValid(),"Enter a prospect first")
-    if read(component)<1000000 then
-        assert(not carryTarget,"Capacity bonus did not register")
-        component:AddStats_BP(bonus)
-        carryTarget=component
-        if read(component)<1000000 then
-            component:RemoveStats_BP(bonus)
-            carryTarget=nil
-            error("Capacity unchanged")
-        end
-    end
-end
-
 local batchError=false
 local function batches()
     -- Only advance an active manual queue. Leave item creation and inventory checks to Icarus.
@@ -219,12 +266,11 @@ local function change(i, enable, cache)
         costs("D_StaminaActionCosts",{},{"BeginActionCost","EndActionCost","PerSecondCost"},cache,enable)
     elseif i==5 then
         stats({["BaseItemWear_+%"]=-100,["BaseChanceToNotWearOnUse_%"]=100},cache,enable)
-    else
-        carry(enable)
     end
 end
 
 local protected
+local refillError,reportedRefill=false,false
 local function protect(on)
     local controller=require("UEHelpers").GetPlayerController()
     local pawn=controller and controller:IsValid() and controller.Pawn
@@ -236,16 +282,72 @@ local function protect(on)
         pawn.bCanBeDamaged=false
         protected=pawn
     end
+    refillError=false
+    if on and pawn and pawn:IsValid() then
+        local ok,err=pcall(function()
+            assert(pawn:HasAuthority(),"Local host required")
+            local proxy=controller:GetNetworkProxyComponent()
+            assert(proxy and proxy:IsValid(),"No survival proxy")
+            proxy:Cheat_AddHealth(100,true)
+            proxy:Cheat_AddFood(100,true)
+            proxy:Cheat_AddWater(100,true)
+            proxy:Cheat_AddOxygen(100,true)
+            proxy:Cheat_AddStamina(100,true)
+        end)
+        if not ok then
+            if not reportedRefill then print("[IMM] "..tostring(err).."\n") end
+            refillError=true
+        end
+        reportedRefill=refillError
+    end
 end
 
-local last="000000"
+local function widget(controller,path)
+    local asset="/Game/BP/Tools/CheatFunctions/"..path.."."..path:match("[^/]+$").."_C"
+    local class=StaticFindObject(asset)
+    if not class or not class:IsValid() then class=LoadAsset(asset) end
+    assert(class and class:IsValid(),"Missing "..asset)
+    local library=StaticFindObject("/Script/UMG.Default__WidgetBlueprintLibrary")
+    local result=library:Create(controller,class,controller)
+    assert(result and result:IsValid(),"Cannot create "..asset)
+    return result
+end
+
+local function give(key,count)
+    local controller=require("UEHelpers").GetPlayerController()
+    assert(controller and controller:IsValid() and controller.Pawn:IsValid() and controller.Pawn:HasAuthority(),"Local host required")
+    local action=widget(controller,"CF_AddItem")
+    local row=widget(controller,"Widgets/AddResourceComboRow")
+    row.RowName=FName(key)
+    action.Number=count
+    action["Handle Execute"](action,row,count)
+end
+
+local lastGift
+local function processGift()
+    local path=dir.."give.txt"
+    local file=io.open(path,"r")
+    if not file then return end
+    local line=file:read("*l") or ""
+    file:close()
+    if os.remove then pcall(os.remove,path) end
+    local id,key,n=line:match("^"..session.." (%x+) ([%w_]+) (%d+)$")
+    if not id or id==lastGift or tonumber(n)<1 or tonumber(n)>999 then return end
+    lastGift=id
+    local ok,err=pcall(give,key,tonumber(n))
+    if not ok then print("[IMM] "..tostring(err).."\n") end
+    local reply=io.open(dir.."given.txt","w")
+    if reply then reply:write(id..(ok and " ok" or " error"));reply:close() end
+end
+
+local last="00000"
 LoopInGameThreadWithDelay(750,function()
     local f=io.open(dir.."request.txt","r")
     if f then
-        local bits=(f:read("*l") or ""):match("^"..session.." ([01][01][01][01][01][01])$")
+        local bits=(f:read("*l") or ""):match("^"..session.." ([01][01][01][01][01])$")
         f:close()
         if bits then
-            for i=1,6 do
+            for i=1,5 do
                 local want=bits:sub(i,i)
                 if want~=last:sub(i,i) then
                     saved[i]=saved[i] or {}
@@ -262,16 +364,13 @@ LoopInGameThreadWithDelay(750,function()
         local ok,err=pcall(protect,states[4]=="1")
         if not ok then states[4]="E";print("[IMM] "..tostring(err).."\n") end
     end
-    if states[6]=="1" then
-        local ok,err=pcall(carry,true)
-        if not ok then states[6]="E";print("[IMM] "..tostring(err).."\n") end
-    end
+    processGift()
     if states[1]=="1" and not batchError then
         local ok,err=pcall(batches)
         if not ok then batchError=true;print("[IMM] "..tostring(err).."\n") end
     end
     local out=io.open(dir.."status.txt","w")
-    if out then out:write(session.." "..table.concat(states).." live2"..(batchError and " batch_error" or ""));out:close() end
+    if out then out:write(session.." "..table.concat(states).." items3"..(refillError and " refill_error" or "")..(batchError and " batch_error" or ""));out:close() end
     return false
 end)
 """

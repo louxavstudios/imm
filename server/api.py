@@ -269,11 +269,15 @@ def dispatch(request):
             return None
         modfiles.jobs['loader'] = modfiles.executor.submit(loader.install,content)
         return 'loader'
-    if action == 'cheats':
+    if action in ('cheats','items','give_item'):
         from server import cheats
         content = game_folder(root).parent.parent
         if game_control.state(content) != 'running':
             raise ValueError('Launch Icarus to use')
+        if action=='items':
+            return cheats.items(root)
+        if action=='give_item':
+            return cheats.give(root,content,request['item'])
         return cheats.control(content, request)
     if action in ('game_status','stop_game','game'):
         content=game_folder(root).parent.parent

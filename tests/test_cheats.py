@@ -32,14 +32,14 @@ class Companion(unittest.TestCase):
             (mod/'enabled.txt').touch()
             self.assertNotIn('@DIR@',(mod/'Scripts/main.lua').read_text(encoding='utf8'))
             status = channel/'status.txt'
-            status.write_text('42 000000 live2')
+            status.write_text('42 00000 items3')
             self.assertEqual(check(toggle='build')['states']['build'],'pending')
             self.assertEqual(check(toggle='wear')['states']['wear'],'pending')
-            self.assertEqual((channel/'request.txt').read_text(),'42 100010')
-            status.write_text('42 1000E0 live2')
+            self.assertEqual((channel/'request.txt').read_text(),'42 10001')
+            status.write_text('42 1000E items3')
             self.assertEqual(check()['states']['build'],'on')
             self.assertEqual(check()['states']['wear'],'error')
-            status.write_text('43 000000 live2')
+            status.write_text('43 00000 items3')
             self.assertEqual(set(check()['states'].values()),{'off'})
             with self.assertRaises(ValueError):
                 check(toggle='unexpected')
@@ -58,14 +58,20 @@ class Companion(unittest.TestCase):
                 function LoopInGameThreadWithDelay(ms,fn) tick=fn end
                 function FName(name) return name end
                 local pawn={bCanBeDamaged=true,IsValid=function() return true end,GetAddress=function() return 1 end}
-                capacity=100
-                pawn.StatContainer={IsValid=pawn.IsValid,GetAddress=pawn.GetAddress}
-                function pawn.StatContainer:GetStat(k) return capacity end
-                function pawn.StatContainer:AddStats_BP(map)
-                    for k,v in pairs(map) do assert(k.Value=="BaseWeightCapacity_+");capacity=capacity+v end
+                gifts=0
+                function StaticFindObject(path)
+                    return {IsValid=pawn.IsValid,Create=function()
+                        return {IsValid=pawn.IsValid,["Handle Execute"]=function(self,row,n)
+                            assert(row.RowName=="Wood" and n==12)
+                            gifts=gifts+1
+                        end}
+                    end}
                 end
-                function pawn.StatContainer:RemoveStats_BP(map)
-                    for k,v in pairs(map) do capacity=capacity-v end
+                function pawn:HasAuthority() return true end
+                refills={}
+                local proxy={IsValid=pawn.IsValid}
+                for _,name in ipairs({"Food","Oxygen","Health","Water","Stamina"}) do
+                    proxy["Cheat_Add"..name]=function(self,n,percent) assert(percent);refills[name]=n end
                 end
                 station={IsValid=pawn.IsValid,bProcessorActive=true,ProcessingItem={CraftCount=100}}
                 function station:GetRecipeSet() return {RowName="Cement_Mixer"} end
@@ -74,7 +80,7 @@ class Companion(unittest.TestCase):
                     self.ProcessingItem.CraftCount=self.ProcessingItem.CraftCount-1
                 end
                 package.preload.UEHelpers=function() return {GetPlayerController=function()
-                    return {IsValid=pawn.IsValid,Pawn=pawn}
+                    return {IsValid=pawn.IsValid,Pawn=pawn,GetNetworkProxyComponent=function() return proxy end}
                 end} end
                 local stats={}
                 function stats:Contains(k) return self[k.Value]~=nil end
@@ -107,14 +113,20 @@ class Companion(unittest.TestCase):
             tick()
             status=folder/'status.txt'
             session=status.read_text().split()[0]
-            for flags,count in [('111111',0),('000000',6)]:
+            (folder/'give.txt').write_text(session+' abc Wood 12')
+            tick()
+            tick()
+            self.assertEqual(lua.globals().gifts,1)
+            self.assertEqual((folder/'given.txt').read_text(),'abc ok')
+            for flags,count in [('11111',0),('00000',6)]:
                 (folder/'request.txt').write_text(session+' '+flags)
                 tick()
                 tick()
-                self.assertEqual(lua.eval('capacity'),1000100 if count==0 else 100)
+                for stat in ['Health','Food','Water','Oxygen','Stamina']:
+                    self.assertEqual(lua.globals().refills[stat],100)
                 self.assertEqual(lua.eval('ore.Count'),3)
                 self.assertEqual(lua.eval('station.ProcessingItem.CraftCount'),0)
-                self.assertEqual(status.read_text(),session+' '+flags+' live2')
+                self.assertEqual(status.read_text(),session+' '+flags+' items3')
                 self.assertEqual(lua.eval('tables[1].item.Count'),count)
 
     def test_setup_integrity(self):
