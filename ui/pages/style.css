@@ -19,7 +19,7 @@ nav button svg,#menu svg{width:17px;height:17px}
 label{background:#222;border:1px solid #383838;border-radius:8px;padding:0 10px;height:33px;width:clamp(130px,25vw,330px);color:#aaa;font-size:13px;min-width:68px}
 input{background:none;border:none;font:inherit;color:white;outline:none!important;width:100%;min-width:0}
 kbd{font:12px Inter,sans-serif;border:1px solid #444;border-radius:4px;padding:1px 6px}
-#refresh,#help{width:34px;height:34px;padding:0}
+#refresh,#help,#settings{width:34px;height:34px;padding:0}
 #game{font-size:13px;height:33px;white-space:nowrap}
 #game svg{width:15px}
 #controls{align-self:stretch;gap:0}
@@ -70,7 +70,7 @@ summary{cursor:pointer;color:#ddd;padding:10px 0}
 .line small{display:block;margin-top:4px}
 .line button{padding:7px 10px}
 @media(max-width:930px){#game span,kbd,.item em{display:none}nav button{padding:0 12px}#controls button{width:36px}#menu{right:108px}#game{padding:0 9px}section{gap:10px}.identity{align-items:start;flex-direction:column}}
-@media(max-width:690px){#titlebar{padding-left:4px;gap:1px}nav button{padding:0 6px}nav svg,label svg{display:none}#controls button{width:26px}#menu{right:12px}#refresh,#help{width:27px}#drag{flex-basis:15px}dl{grid-template-columns:1fr}.item{gap:7px;padding:7px}.item img{width:34px;height:34px}}
+@media(max-width:690px){#titlebar{padding-left:4px;gap:1px}nav button{padding:0 6px}nav svg,label svg{display:none}#controls button{width:26px}#menu{right:12px}#refresh,#help,#settings{width:27px}#drag{flex-basis:15px}dl{grid-template-columns:1fr}.item{gap:7px;padding:7px}.item img{width:34px;height:34px}}
 
 img.placeholder{object-fit:cover}
 #filter_toggle{margin-left:auto;width:34px;height:34px;padding:0;position:relative;flex:none}
@@ -217,14 +217,24 @@ img.placeholder{object-fit:cover}
 #cheat_settings_button{margin-left:auto;background:#292929;flex:none;padding:9px}
 #cheat_settings_button:hover{background:#383838}
 #trainer #wallet_profile{margin-left:0}
-#cheat_settings{width:min(520px,calc(100vw - 36px));max-height:calc(100vh - 70px);padding:0;overflow:auto;color:#f5f5f5;background:#222;border:1px solid #414141;border-radius:12px;box-shadow:0 12px 36px #0009}
-#cheat_settings::backdrop{background:#0008}
+#cheat_settings,#game_settings{width:min(520px,calc(100vw - 36px));max-height:calc(100vh - 70px);padding:0;overflow:auto;color:#f5f5f5;background:#222;border:1px solid #414141;border-radius:12px;box-shadow:0 12px 36px #0009}
+#cheat_settings::backdrop,#game_settings::backdrop{background:#0008}
 .cheat_settings_header{display:flex;align-items:center;justify-content:space-between;padding:14px 18px;border-bottom:1px solid #383838}
 .cheat_settings_header h2{font-size:16px;font-weight:600;margin:0}
-#close_cheat_settings{padding:7px}
+#close_cheat_settings,#close_settings{padding:7px}
 #cheat_preferences>div{display:flex;align-items:center;gap:16px;padding:20px 18px}
 #cheat_preferences small{display:block;color:#aaa;font-size:13px;margin-top:5px;line-height:1.45}
 #cheat_preferences [role=switch]{margin-left:auto;min-width:70px;border-radius:20px;background:#333;flex:none}
 #cheat_preferences [aria-checked=true]{background:#f4c653;color:#161616}
 #cheat_settings_status{border-top:1px solid #383838;padding:12px 18px;color:#aaa;font-size:12px;line-height:1.4}
 @media(max-width:650px){#trainer .tool_head{gap:6px;padding:10px}#trainer .tool_head>span{display:none}}
+
+.graphics_body{padding:18px;line-height:1.5}
+#hardware,#graphics_changes{white-space:pre-line;color:#bbb;font-size:13px;margin-top:8px}
+#graphics_summary{margin:16px 0 8px}
+#graphics_details summary{cursor:pointer;color:#f4c653;font-size:13px}
+#graphics_changes{max-height:26vh;overflow:auto;background:#191919;padding:10px;border-radius:7px;overflow-wrap:anywhere}
+#graphics_status{font-size:13px;color:#ccc;margin-top:14px}
+.graphics_actions{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin-top:18px}
+#settings svg,#close_settings svg{height:19px;width:19px;fill:currentColor;fill-rule:evenodd}
+@media(max-width:720px){#titlebar nav button{padding:0 6px}#titlebar label{width:14vw}}

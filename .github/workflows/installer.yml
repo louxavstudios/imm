@@ -2,7 +2,7 @@ name: Windows installer
 on:
   push:
     branches: [main]
-    paths: [release/0.0.36.txt, .github/workflows/installer.yml]
+    paths: [release/0.0.37.txt, .github/workflows/installer.yml]
   workflow_dispatch:
 permissions:
   contents: read
@@ -46,7 +46,7 @@ jobs:
           python build.py
           if ($LASTEXITCODE) { exit 1 }
           $destination = Join-Path $env:RUNNER_TEMP "IMM Installed"
-          $setup = Start-Process -FilePath .\sdk\dist\IMM-Setup-0.0.36.exe -ArgumentList "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /DIR=`"$destination`"" -Wait -PassThru -WindowStyle Hidden
+          $setup = Start-Process -FilePath .\sdk\dist\IMM-Setup-0.0.37.exe -ArgumentList "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /DIR=`"$destination`"" -Wait -PassThru -WindowStyle Hidden
           if ($setup.ExitCode -ne 0) { throw "Setup failed $($setup.ExitCode)" }
           foreach ($file in "IMM.exe","app.pak","properties.config","python311.dll") {
             if (!(Test-Path (Join-Path $destination $file))) { throw "Missing installed file $file" }
@@ -54,7 +54,7 @@ jobs:
           Write-Host "Silent install passed"
           # Run setup again against the existing installation and verify it launches IMM.
           $log = Join-Path $env:RUNNER_TEMP "imm-upgrade.log"
-          $setup = Start-Process -FilePath .\sdk\dist\IMM-Setup-0.0.36.exe -ArgumentList "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /DIR=`"$destination`" /LOG=`"$log`"" -PassThru -WindowStyle Hidden
+          $setup = Start-Process -FilePath .\sdk\dist\IMM-Setup-0.0.37.exe -ArgumentList "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /DIR=`"$destination`" /LOG=`"$log`"" -PassThru -WindowStyle Hidden
           if (!$setup.WaitForExit(180000)) { throw "Upgrade setup did not finish" }
           if ($setup.ExitCode -ne 0) { throw "Upgrade failed $($setup.ExitCode)" }
           if ((Get-Content -LiteralPath $log -Raw) -notmatch 'Filename: .+\\IMM\.exe') { throw "Upgrade did not relaunch IMM" }
@@ -132,7 +132,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: IMM-Setup
-          path: sdk/dist/IMM-Setup-0.0.36.exe
+          path: sdk/dist/IMM-Setup-0.0.37.exe
           if-no-files-found: error
   release:
     needs: build
@@ -147,6 +147,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          test -s IMM-Setup-0.0.36.exe
-          sha256sum IMM-Setup-0.0.36.exe > SHA256SUMS.txt
-          gh release create 0.0.36 IMM-Setup-0.0.36.exe SHA256SUMS.txt --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title 0.0.36 --notes "Louxav Studio IMM for Windows x64. Install with IMM-Setup-0.0.36.exe. Requires WebView2 and Icarus. Restored stamina-free Godmode, added Unlimited Carry, moved server-client access into Cheat settings, and removed Unlimited Durability. Unsigned installer."
+          test -s IMM-Setup-0.0.37.exe
+          sha256sum IMM-Setup-0.0.37.exe > SHA256SUMS.txt
+          gh release create 0.0.37 IMM-Setup-0.0.37.exe SHA256SUMS.txt --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title 0.0.37 --notes "Louxav Studio IMM for Windows x64. Install with IMM-Setup-0.0.37.exe. Requires WebView2 and Icarus. Added hardware-based Icarus graphics settings with preview, backup and restore. Unsigned installer."

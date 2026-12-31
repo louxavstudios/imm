@@ -620,6 +620,46 @@ const options_game={
   guests:['Allow cheats for server clients','Allow your friends in the server to use cheats. Only for hosts.']
 };
 const switches={};
+const game_settings=find('#game_settings');
+const graphics_status=find('#graphics_status');
+const auto_graphics=find('#auto_graphics');
+const restore_graphics=find('#restore_graphics');
+let graphics_busy=false;
+async function loadGraphics(operation='preview'){
+  if(graphics_busy)return;
+  graphics_busy=true;
+  auto_graphics.disabled=restore_graphics.disabled=true;
+  graphics_status.textContent=operation==='preview'?'Detecting hardware…':'Saving settings…';
+  try{
+    const message=operation==='preview'?'':await request('graphics',{operation});
+    const result=await request('graphics',{operation:'preview'});
+    const {gpu,cpu,ram,vram,width,height,hz}=result.specs;
+    find('#hardware').textContent=[gpu+' · '+(vram/1024).toFixed(1)+' GB VRAM',cpu+' · '+ram+' GB usable RAM',width+' × '+height+(hz?' · '+hz+' Hz':'')].join('\n');
+    find('#graphics_summary').textContent='Target '+result.cap+' FPS with lighter storm effects and shadows.';
+    find('#graphics_changes').textContent=result.changes.join('\n');
+    find('#graphics_details').hidden=!result.changes.length;
+    graphics_status.textContent=message||(result.running?'Exit Icarus and reopen Settings to apply changes.':result.changes.length?'Applying saves a backup of your current settings.':'Recommended settings are already active.');
+    auto_graphics.disabled=result.running||!result.changes.length;
+    restore_graphics.hidden=!result.backup;
+    restore_graphics.disabled=result.running;
+  }catch(error){graphics_status.textContent=error.message;}
+  finally{graphics_busy=false;}
+}
+find('#settings').onclick=()=>{
+  toggleMenu(false);
+  closeWalletMenu();
+  find('#graphics_details').open=false;
+  game_settings.showModal();
+  loadGraphics();
+};
+find('#close_settings').onclick=()=>game_settings.close();
+game_settings.onclick=event=>{
+  if(event.target!==game_settings)return;
+  const box=game_settings.getBoundingClientRect();
+  if(event.clientX<box.left||event.clientX>box.right||event.clientY<box.top||event.clientY>box.bottom)game_settings.close();
+};
+auto_graphics.onclick=()=>loadGraphics('apply');
+restore_graphics.onclick=()=>loadGraphics('restore');
 const cheat_settings=find('#cheat_settings');
 const cheat_settings_button=find('#cheat_settings_button');
 cheat_settings_button.onclick=()=>{
@@ -886,7 +926,7 @@ request('can_open_manager').then(allowed=>find('#manager').hidden=allowed!==true
 
 search.oninput=()=>{active='catalog';list.scrollTop=0;render();};
 document.onkeydown=event=>{
-  if(cheat_settings.open)return;
+  if(cheat_settings.open||game_settings.open)return;
   if (event.key==='Escape') {
     if (!zip_menu.hidden) {toggleZip(false);share.focus();}
     else if (filters_open) {toggleFilters(false);filter_toggle.focus();}
@@ -1044,7 +1084,7 @@ async function checkMirror(manual) {
       }
       if (result.status==='error') throw Error(result.error);
       if (result.status==='current' || result.status==='deferred') {
-        if (manual && result.status==='current') await report('Louxav IMM 0.0.36 is up to date.');
+        if (manual && result.status==='current') await report('Louxav IMM 0.0.37 is up to date.');
         return;
       }
       await new Promise(resolve=>setTimeout(resolve,650));

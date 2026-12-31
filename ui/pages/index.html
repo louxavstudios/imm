@@ -14,14 +14,15 @@ window.EcxoNotification = Notification;
 <input id="search" title="Search by name, author or description ( / )" type="search" placeholder="Search mods or authors" aria-label="Search mods or authors"><kbd>/</kbd></label>
 <button id="refresh" data-icon="refresh" aria-label="Refresh" title="Refresh from IMM"></button>
 <button id="game" data-icon="play" class="primary" title="Launch Icarus" aria-label="Launch Icarus"><span>Launch Icarus</span></button>
-<button id="help" data-icon="help" title="Help and settings" aria-label="Help and settings" aria-expanded="false" aria-controls="menu"></button>
+<button id="help" data-icon="help" title="Help" aria-label="Help" aria-expanded="false" aria-controls="menu"></button>
+<button id="settings" data-icon="settings" title="Settings" aria-label="Settings" aria-haspopup="dialog" aria-controls="game_settings"></button>
 <div id="controls">
 <button id="minimize" data-icon="minimize" title="Minimize" aria-label="Minimize"></button>
 <button id="maximize" data-icon="maximize" title="Maximize or restore" aria-label="Maximize or restore"></button>
 <button id="close" data-icon="close" title="Close" aria-label="Close"></button>
 </div></div>
 <div id="menu" hidden>
-<strong>Louxav IMM · 0.0.36</strong>
+<strong>Louxav IMM · 0.0.37</strong>
 <button id="mirror" data-icon="update" title="Check for app updates">Check for app updates</button>
 <a id="releases" data-icon="external" href="https://github.com/louxavstudios/imm/releases/latest" target="_blank" rel="noopener noreferrer" title="View releases">View releases</a>
 <hr><strong>Original IMM</strong>
@@ -75,6 +76,17 @@ window.EcxoNotification = Notification;
 <p>Private games only. Guest requests appear in chat. Cheats may lead to bans where prohibited. Back up saves before playing.</p>
 </div>
 
+<dialog id="game_settings" aria-labelledby="settings_title">
+  <div class="cheat_settings_header"><h2 id="settings_title">Settings</h2><button id="close_settings" data-icon="close" aria-label="Close settings" title="Close settings"></button></div>
+  <div class="graphics_body">
+    <strong>Icarus graphics</strong>
+    <div id="hardware"></div>
+    <div id="graphics_summary"></div>
+    <details id="graphics_details"><summary>Proposed changes</summary><div id="graphics_changes"></div></details>
+    <div id="graphics_status" role="status"></div>
+    <div class="graphics_actions"><button id="restore_graphics" hidden>Restore previous settings</button><button class="primary" id="auto_graphics" disabled title="Set optimal graphics settings for best quality and performance, according to your system specs">Auto set settings</button></div>
+  </div>
+</dialog>
 <dialog id="cheat_settings" aria-labelledby="cheat_settings_title">
   <div class="cheat_settings_header"><h2 id="cheat_settings_title">Cheat settings</h2><button id="close_cheat_settings" data-icon="close" aria-label="Close settings" title="Close settings"></button></div>
   <div id="cheat_preferences"></div>

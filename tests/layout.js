@@ -38,6 +38,10 @@ async function testLayout() {
         if(req.action==='item_favourite'){window.pins=req.on?[req.id]:[];return {result:true};}
         if(req.action==='items') return {result:{favourites:window.pins||[],items:{Concrete_Wall:'Concrete Wall',Wood:'Wood',Uranium_Raw:'Raw Uranium',Uranium_Rod:'Uranium Rod'}}};
         if(req.action==='give_item'){window.gift=req.item;window.amount=req.amount;return {result:{complete:true,message:'Added '+req.amount+' × Concrete Wall to your backpack.'}};}
+        if(req.action==='graphics'){
+          if(req.operation!=='preview'){window.applied=req.operation==='apply';return 'Saved';}
+          return {result:{specs:{gpu:'RTX 4060',cpu:'Ryzen',ram:16,vram:8192,width:1920,height:1080,hz:60},changes:window.applied?[]:['Effects Medium to Low'],cap:60,backup:!!window.applied,running:false}};
+        }
         if (req.action==='cheats') {
           if (window.loader_missing) return {result:{ready:false,installed:false,message:'Setup needed'}};
           if (req.toggle) window.checked_key=req.toggle;
@@ -216,15 +220,24 @@ async function testLayout() {
     assert(await page.isVisible('#choose'));
     await page.keyboard.press('Escape');
     assert(!(await page.isVisible('#choose')));
-    assert(await page.evaluate(()=>document.querySelectorAll('#titlebar svg path').length===12 &&
+    assert(await page.evaluate(()=>document.querySelectorAll('#titlebar svg path').length===13 &&
       [...document.querySelectorAll('nav button')].every(el=>getComputedStyle(el).borderTopWidth==='0px')));
+    await page.click('#help + #settings');
+    await page.waitForSelector('#auto_graphics:enabled');
+    assert((await page.innerText('#hardware')).includes('RTX 4060'));
+    await page.click('#auto_graphics');
+    await page.waitForSelector('#restore_graphics:enabled');
+    await page.click('#restore_graphics');
+    await page.waitForSelector('#auto_graphics:enabled');
+    await page.keyboard.press('Escape');
+    assert(!(await page.isVisible('#game_settings')));
     await page.evaluate(()=>window.reports.length=0);
     for (const control of ['version','updates','mirror']) {
       await page.click('#help');
       await page.click('#'+control);
     }
     assert.deepEqual(await page.evaluate(()=>window.reports),[
-      'Original IMM\nInstalled version 2.5.2','Original IMM 2.5.2 is up to date.','Louxav IMM 0.0.36 is up to date.'
+      'Original IMM\nInstalled version 2.5.2','Original IMM 2.5.2 is up to date.','Louxav IMM 0.0.37 is up to date.'
     ]);
     await page.setViewportSize({width:1200,height:700});
     await page.click('#game');

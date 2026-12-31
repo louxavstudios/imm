@@ -215,6 +215,9 @@ def dispatch(request):
         return {'done':modfiles.status('setup'),'message':setup_imm.progress}
     if action == 'can_open_manager':
         return bool(ctypes.windll.shell32.IsUserAnAdmin())
+    if action == 'graphics':
+        from server import graphics
+        return graphics.dispatch(request.get('operation','preview'))
     if action == 'report':
         message_box(str(request['text'])[:3000], 0x10 if request.get('error') else 0x40)
         return {}
