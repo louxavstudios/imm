@@ -98,6 +98,27 @@ async function testLayout() {
     finally{require('node:fs').unlinkSync(test_page);}
     await page.waitForSelector('.item');
     assert.equal(await page.locator('nav button').count(),5);
+    const selectedTab=()=>page.getAttribute('nav [aria-pressed=true]','data-tab');
+    assert.deepEqual(await page.locator('.tab_key').allTextContents(),['Q','E']);
+    for(const [key,expected] of [['q','cheats'],['e','catalog'],['e','installed'],['3','local'],['4','map'],['5','cheats'],['2','installed'],['1','catalog']]){
+      await page.keyboard.press(key);
+      assert.equal(await selectedTab(),expected);
+    }
+    await page.locator('nav button').nth(1).hover();
+    await page.locator('nav button').nth(2).hover();
+    assert(await page.evaluate(()=>document.querySelector('nav').classList.contains('hovering')));
+    assert.equal(await selectedTab(),'catalog');
+    await page.click('nav [data-tab=local]');
+    await page.evaluate(()=>Promise.all(document.querySelector('nav').getAnimations({subtree:true}).map(a=>a.finished.catch(()=>{}))));
+    assert(await page.evaluate(()=>{
+      const tab=document.querySelector('nav [aria-pressed=true]');
+      const highlight=getComputedStyle(tab.parentElement,'::before');
+      return Math.abs(new DOMMatrix(highlight.transform).m41-tab.offsetLeft)<1&&Math.abs(parseFloat(highlight.width)-tab.offsetWidth)<1;
+    }));
+    await page.focus('#search');
+    await page.keyboard.type('qe12345');
+    assert.equal(await page.inputValue('#search'),'qe12345');
+    await page.fill('#search','');
     const cheats_tab=page.locator('[data-tab="cheats"]');
     assert(await cheats_tab.isEnabled());
     await cheats_tab.click();
@@ -248,6 +269,9 @@ async function testLayout() {
       [...document.querySelectorAll('nav button')].every(el=>getComputedStyle(el).borderTopWidth==='0px')));
     await page.click('#help + #settings');
     await page.waitForSelector('#auto_graphics:enabled');
+    const before_shortcut=await selectedTab();
+    await page.keyboard.press('e');
+    assert.equal(await selectedTab(),before_shortcut);
     assert.equal(await page.locator('#game_settings .setting_row').count(),2);
     assert((await page.getAttribute('#graphics_label + small','id'))==='graphics_status');
     await page.click('#mute_sounds');
@@ -268,7 +292,7 @@ async function testLayout() {
       await page.click('#'+control);
     }
     assert.deepEqual(await page.evaluate(()=>window.reports),[
-      'Original IMM\nInstalled version 2.5.2','Original IMM 2.5.2 is up to date.','Louxav IMM 0.0.39 is up to date.'
+      'Original IMM\nInstalled version 2.5.2','Original IMM 2.5.2 is up to date.','Louxav IMM 0.0.40 is up to date.'
     ]);
     await page.setViewportSize({width:1200,height:700});
     await page.click('#game');

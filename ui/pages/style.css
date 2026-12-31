@@ -11,9 +11,16 @@ svg:where(:not(#通知容器 *)){width:19px;height:19px;fill:currentColor;flex:n
 .primary:hover{background:#ddd;color:black}
 #titlebar,nav,label,#controls,.toolbar,.identity,.actions,.item,.line{display:flex;align-items:center;gap:8px}
 #titlebar{height:54px;background:#151515;border-bottom:1px solid #333;padding-left:14px;gap:5px}
-nav{gap:4px}
+nav{gap:4px;position:relative;isolation:isolate}
+#titlebar .tab_key{display:inline-grid;place-items:center;flex:none;width:20px;height:20px;padding:0;color:#aaa;font-size:11px;background:#202020;border-color:#414141}
+nav::before,nav::after{content:"";position:absolute;pointer-events:none;inset:0 auto 0 0;border-radius:8px;z-index:-1;transition:transform .19s cubic-bezier(.2,.8,.2,1),width .19s cubic-bezier(.2,.8,.2,1),opacity .12s}
+nav::before{background:#343434;width:var(--selected-width,0px);transform:translateX(var(--selected-x,0px))}
+nav::after{background:#ffffff10;width:var(--hover-width,var(--selected-width));transform:translateX(var(--hover-x,var(--selected-x)));opacity:0}
+nav.hovering::after{opacity:1}
+#titlebar nav button:hover{background:transparent;color:white}
+@media(prefers-reduced-motion:reduce){nav::before,nav::after{transition:none}}
 nav button{height:34px;padding:0 13px;border:0;border-radius:8px;font-size:13px;color:#aaa;white-space:nowrap}
-nav button[aria-pressed=true]{background:#303030;color:white}
+nav button[aria-pressed=true]{background:transparent;color:white}
 nav button svg,#menu svg{width:17px;height:17px}
 #drag{flex:1 0 28px;align-self:stretch}
 label{background:#222;border:1px solid #383838;border-radius:8px;padding:0 10px;height:33px;width:clamp(130px,25vw,330px);color:#aaa;font-size:13px;min-width:68px}
@@ -249,3 +256,6 @@ img.placeholder{object-fit:cover}
 #menu .sliding_hover,#zip_menu .sliding_hover,#filters .sliding_hover,.wallet_menu .sliding_hover,
 #layers .sliding_hover[aria-pressed=false]{background:transparent;transition:color .14s}
 #items .catalog_row.sliding_hover>.item,#items .catalog_row.sliding_hover>.star{background:transparent}
+
+@media(min-width:1121px) and (max-width:1230px){#titlebar label{width:13vw}#titlebar nav button{padding:0 6px}}
+@media(max-width:680px){#titlebar nav{gap:2px}#titlebar nav button{padding:0 5px}#titlebar .tab_key{width:16px;height:18px}}

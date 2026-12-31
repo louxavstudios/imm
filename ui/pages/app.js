@@ -221,7 +221,8 @@ async function removePackage(item) {
   await report('Removed '+item.name+' from the game. Recovery copy:\n'+path);
 }
 function render() {
-  for (const tab of find('nav').children) tab.setAttribute('aria-pressed',tab.dataset.tab===active);
+  for (const tab of tab_buttons) tab.setAttribute('aria-pressed',tab.dataset.tab===active);
+  positionTabs();
   updateBatchButtons();
   find('#share').hidden=active!=='local';
   if (active!=='local') toggleZip(false);
@@ -909,15 +910,54 @@ setup_loader.onclick=safely(async()=>{
   }
 });
 setInterval(()=>syncCheats(),1200);
+const tab_bar=find('nav');
+const tab_buttons=[];
+let hovered_tab=null;
+function positionTabs(){
+  const current=tab_buttons.find(tab=>tab.dataset.tab===active);
+  for(const [kind,tab] of [['selected',current],['hover',hovered_tab||current]]){
+    tab_bar.style.setProperty('--'+kind+'-x',tab.offsetLeft+'px');
+    tab_bar.style.setProperty('--'+kind+'-width',tab.offsetWidth+'px');
+  }
+  tab_bar.classList.toggle('hovering',!!hovered_tab&&hovered_tab!==current);
+}
+tab_bar.addEventListener('pointerleave',()=>{
+  hovered_tab=null;
+  positionTabs();
+});
 for (const [key,label] of Object.entries(tabs)) {
   const tab=element('button','',find('nav'));
   tab.dataset.tab=key;
+  tab_buttons.push(tab);
+  tab.setAttribute('aria-keyshortcuts',String(tab_buttons.length));
+  tab.onpointerenter=()=>{hovered_tab=tab;positionTabs();};
 
   tab.title={catalog:'Discover mods and manage favourites',installed:'Manage packages in the game mods folder',map:'Explore Icarus maps and points of interest',cheats:'Manage gameplay cheats',local:'Manage saved mods and share your library'}[key];
+  tab.title+=' ('+tab_buttons.length+')';
   tab.append(icon(key==='installed'?'files':key));
   element('span',label,tab);
   tab.setAttribute('aria-label',label);
   tab.onclick=()=>{active=key;selected=null;search.value='';list.scrollTop=0;render();};
+}
+const tab_resize=new ResizeObserver(positionTabs);
+for(const tab of tab_buttons)tab_resize.observe(tab);
+tab_resize.observe(tab_bar);
+function navigateTabs(event){
+  if(event.defaultPrevented||event.isComposing||event.ctrlKey||event.altKey||event.metaKey||event.shiftKey||
+      event.target.isContentEditable||event.target.closest('input,textarea,select,[role=textbox],dialog')||open_wallet)return;
+  const key=event.key.toLowerCase();
+  const direction=key==='q'?-1:key==='e'?1:0;
+  if(!direction&&!/^[1-5]$/.test(key))return;
+  event.preventDefault();
+  if(event.repeat)return;
+  const index=tab_buttons.findIndex(tab=>tab.dataset.tab===active);
+  const next=direction?(index+direction+tab_buttons.length)%tab_buttons.length:Number(key)-1;
+  toggleMenu(false);
+  toggleZip(false);
+  if(filters_open)toggleFilters(false);
+  const tab=tab_buttons[next];
+  if(index!==next)tab.click();
+  tab.focus({preventScroll:true});
 }
 find('#packages').onclick=packages;
 const share=find('#share'), zip_menu=find('#zip_menu');
@@ -943,6 +983,7 @@ request('can_open_manager').then(allowed=>find('#manager').hidden=allowed!==true
 search.oninput=()=>{active='catalog';list.scrollTop=0;render();};
 document.onkeydown=event=>{
   if(cheat_settings.open||game_settings.open)return;
+  navigateTabs(event);
   if (event.key==='Escape') {
     if (!zip_menu.hidden) {toggleZip(false);share.focus();}
     else if (filters_open) {toggleFilters(false);filter_toggle.focus();}
@@ -1101,7 +1142,7 @@ async function checkMirror(manual) {
       }
       if (result.status==='error') throw Error(result.error);
       if (result.status==='current' || result.status==='deferred') {
-        if (manual && result.status==='current') await report('Louxav IMM 0.0.39 is up to date.');
+        if (manual && result.status==='current') await report('Louxav IMM 0.0.40 is up to date.');
         return;
       }
       await new Promise(resolve=>setTimeout(resolve,650));

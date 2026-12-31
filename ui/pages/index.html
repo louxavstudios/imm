@@ -8,7 +8,9 @@ window.EcxoNotification = Notification;
 </script><script defer src="sounds.js"></script><script defer src="app.js"></script>
 </head><body>
 <div id="titlebar">
-<nav aria-label="Manager views"></nav>
+<kbd class="tab_key" title="Previous tab (Q)">Q</kbd>
+<nav aria-label="Manager views" aria-keyshortcuts="Q E"></nav>
+<kbd class="tab_key" title="Next tab (E)">E</kbd>
 <div id="drag" aria-hidden="true"></div>
 <label data-icon="search">
 <input id="search" title="Search by name, author or description ( / )" type="search" placeholder="Search mods or authors" aria-label="Search mods or authors"><kbd>/</kbd></label>
@@ -22,7 +24,7 @@ window.EcxoNotification = Notification;
 <button id="close" data-icon="close" title="Close" aria-label="Close"></button>
 </div></div>
 <div id="menu" hidden>
-<strong>Louxav IMM · 0.0.39</strong>
+<strong>Louxav IMM · 0.0.40</strong>
 <button id="mirror" data-icon="update" title="Check for app updates">Check for app updates</button>
 <a id="releases" data-icon="external" href="https://github.com/louxavstudios/imm/releases/latest" target="_blank" rel="noopener noreferrer" title="View releases">View releases</a>
 <hr><strong>Original IMM</strong>
