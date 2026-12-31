@@ -741,7 +741,7 @@ function showItems(){
     star.append(icon('star'));
     star.title=on?'Remove from favourites':'Add to favourites';
     star.setAttribute('aria-pressed',String(on));
-    star.setAttribute('aria-label',star.title+' · '+name+' · '+key);
+    star.setAttribute('aria-label',star.title+' · '+name);
     star.onclick=safely(async()=>{
       star.disabled=true;
       try{
@@ -752,8 +752,7 @@ function showItems(){
         if(!item_menu.hidden)item_search.focus();
       }finally{star.disabled=false;}
     });
-    button.title=name+' · '+key;
-    element('small',key==='Uranium_Raw'?'Uranium Ore · '+key:key,button);
+    button.title=name;
     button.onclick=()=>editQuantity(row,button,star,key,name);
   }
   rows.append(others);
@@ -994,7 +993,7 @@ async function checkMirror(manual) {
       }
       if (result.status==='error') throw Error(result.error);
       if (result.status==='current' || result.status==='deferred') {
-        if (manual && result.status==='current') await report('Louxav IMM 0.0.30 is up to date.');
+        if (manual && result.status==='current') await report('Louxav IMM 0.0.31 is up to date.');
         return;
       }
       await new Promise(resolve=>setTimeout(resolve,650));

@@ -21,6 +21,14 @@ class AtlasTests(unittest.TestCase):
         self.assertEqual(atlas.classify('BP_CaveEntrance_AC_C','Entry'),'cave')
         self.assertIsNone(atlas.classify('BP_CaveStaticMesh_C','Cave'))
 
+    def test_cave_entrances(self):
+        for cls in ('BP_Cave_C','BP_CaveInstance_C'):
+            self.assertEqual(atlas.classify(cls,'Cave'),'cave_parent')
+        x,y,z=atlas.entrance_position((200,100,50),(0,90,0),(10,0,3))
+        self.assertAlmostEqual(x,200)
+        self.assertAlmostEqual(y,110)
+        self.assertAlmostEqual(z,53)
+
     def test_bad_map(self):
         with tempfile.TemporaryDirectory() as temp:
             file=Path(temp)/'test.umap'

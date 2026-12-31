@@ -199,7 +199,6 @@ img.placeholder{object-fit:cover}
 #item_menu{display:flex;flex-direction:column;gap:6px;width:min(350px,90vw);height:min(360px,44vh)}
 #item_menu input{flex:none;background:#171717;border:1px solid #444;border-radius:7px;color:white;padding:10px;font:inherit}
 #item_menu>div{overflow:auto;min-height:0}
-#item_menu small{display:block;color:#aaa;text-overflow:ellipsis;overflow:hidden;margin-top:3px}
 #item_menu p{padding:10px;color:#bbb}
 
 .gift_row{display:flex;align-items:center;border-radius:6px}

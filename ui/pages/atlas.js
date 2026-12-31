@@ -30,22 +30,23 @@ function createAtlas(find,request) {
   const terrain=find('#terrain'), surface=find('#map_surface'), canvas=find('#world_map');
   const ctx=canvas.getContext('2d'), layers=find('#layers'), status=find('#map_status');
   const types={
-    cave:['Cave entrances','#cf9653','M2 15L7 5L12 3L18 15H13L10 9L7 15Z'],
+    cave:['Cave entrances','#885526','M1 17L4 9L8 6L10 2L13 7L15 6L19 17H13L12 12L10 10L8 12L7 17Z'],
     eden:['Eden Station','#61d6bc','M2 9L10 2L18 9H16V17H12V11H8V17H4V9Z'],
-    boss:['Bosses','#ff7272','M3 10A7 7 0 1 1 17 10L14 14V17H6V14ZM6 9H9V12H6ZM11 9H14V12H11Z'],
+    boss:['Bosses','#ad2343','M3 10A7 7 0 1 1 17 10L14 14V17H6V14ZM6 9H9V12H6ZM11 9H14V12H11Z'],
     den:['Great Hunt dens','#e94861','M10 1L13 7L19 8L14 12L16 18L10 15L4 18L6 12L1 8L7 7Z'],
-    zone:['Drop zones','#62aeff','M2 10A8 8 0 0 1 18 10L11 17H9ZM5 10L10 15L15 10Z'],
-    drop:['Landing sites','#759ab9','M3 3H6V9H14V3H17V17H14V12H6V17H3Z'],
-    respawn:['Respawn locations','#9baabb','M8 2H12V8H18V12H12V18H8V12H2V8H8Z'],
-    exotic:['Exotic deposits','#c897ff','M10 1L17 8L10 19L3 8Z'],
-    ore:['Deep mining','#d8d5ba','M2 7L6 3H14L18 7V14L14 17H6L2 14Z'],
+    zone:['Drop zones','#2586ca','M2 10A8 8 0 0 1 18 10L11 17H9ZM5 10L10 15L15 10Z'],
+    drop:['Landing sites','#3a414c','M3 3H6V9H14V3H17V17H14V12H6V17H3Z'],
+    respawn:['Respawn locations','#33434b','M8 2H12V8H18V12H12V18H8V12H2V8H8Z'],
+    exotic:['Exotic deposits','#913bd3','M9 1L16 5L12 10L4 6ZM3 7L10 12L9 19L3 14ZM12 12L17 6L16 14L11 19Z'],
+    ore:['Deep mining','#566574','M5 5H15V15H5Z'],
     uranium:['Uranium','#a0d158','M10 1L18 6V14L10 19L2 14V6ZM10 6L6 10L10 14L14 10Z'],
-    oil:['Oil wells','#8cb4da','M10 1Q-3 17 10 18Q23 17 10 1Z'],
-    geyser:['Enzyme geysers','#ffb347','M7 18L9 8L2 5L4 2L10 7L16 2L18 5L11 8L13 18Z'],
-    crevasse:['Crevasses','#e7845c','M2 3L8 10L11 6L18 3L10 18Z'],
-    mission:['Missions','#ac93fc','M4 2H17L14 6L17 11H6V18H4Z']
+    oil:['Oil wells','#404346','M10 1Q-3 17 10 18Q23 17 10 1Z'],
+    geyser:['Enzyme geysers','#bb5a0a','M7 18L9 8L2 5L4 2L10 7L16 2L18 5L11 8L13 18Z'],
+    crevasse:['Crevasses','#8c3c20','M2 3L8 10L11 6L18 3L10 18Z'],
+    mission:['Missions','#7436a4','M4 2H17L14 6L17 11H6V18H4Z']
   };
   const shapes=Object.fromEntries(Object.entries(types).map(([key,v])=>[key,new Path2D(v[2])]));
+  const pin=new Path2D('M0 0C-3 -6 -15 -15 -15 -25A15 15 0 1 1 15 -25C15 -15 3 -6 0 0Z');
   const enabled=new Set(['cave','boss','den','eden','zone','exotic']);
   let current=null, serial=0, grid=16, tiles=[], points=[], hits=[], picked=null;
   let zoom=1, cx=.5, cy=.5, width=0, height=0, drag=null, side=0, left=0, top=0;
@@ -82,14 +83,15 @@ function createAtlas(find,request) {
     hits=[];
     for(const point of points) {
       const [key,x,y]=point, px=left+x*side,py=top+y*side;
-      if(!enabled.has(key)||px< -15||py< -15||px>width+15||py>height+15)continue;
-      hits.push([point,px,py]);
-      ctx.save();ctx.translate(px,py);
-      ctx.beginPath();ctx.arc(0,0,zoom>1.8?9:7,0,2*Math.PI);
-      ctx.fillStyle='#151619';ctx.fill();ctx.lineWidth=picked===point?3:1.2;
-      ctx.strokeStyle=picked===point?'white':types[key][1];ctx.stroke();
-      const scale=zoom>1.8?.74:.6;ctx.scale(scale,scale);ctx.translate(-10,-10);
-      ctx.fillStyle=types[key][1];ctx.fill(shapes[key],'evenodd');ctx.restore();
+      if(!enabled.has(key)||px< -18||py<0||px>width+18||py>height+45)continue;
+      const scale=Math.min(1.05,.42+.065*zoom);
+      hits.push([point,px,py-25*scale,scale]);
+      ctx.save();ctx.translate(px,py);ctx.scale(scale,scale);
+      ctx.fillStyle=types[key][1];ctx.fill(pin);
+      ctx.lineWidth=(picked===point?2:1)/scale;
+      ctx.strokeStyle=picked===point?'white':'#19120ebb';ctx.stroke(pin);
+      ctx.translate(-10,-35);
+      ctx.fillStyle='white';ctx.fill(shapes[key],'evenodd');ctx.restore();
     }
     find('#map_fit').textContent=Math.round(zoom*100)+'%';
   }
@@ -139,10 +141,12 @@ function createAtlas(find,request) {
     canvas.title=hit?types[hit[0]][0]+' · '+cell(hit[1],hit[2])+' '+hit[4]:'Drag to pan · Scroll to zoom';
   };
   function nearest(e){
-    let best=null,distance=13;
-    for(const [p,x,y] of hits){
+    let best=null,distance=Infinity;
+    for(const [p,x,y,scale] of hits){
       const d=Math.hypot(e.offsetX-x,e.offsetY-y);
-      if(d<distance){best=p;distance=d;}
+      const tail=(e.offsetY-y)/scale;
+      const on_tip=tail>0&&tail<=26&&Math.abs(e.offsetX-x)<=scale*(26-tail)*.6+1;
+      if((on_tip||d<=Math.max(10,16*scale))&&d<distance){best=p;distance=d;}
     }
     return best;
   }

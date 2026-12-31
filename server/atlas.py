@@ -28,6 +28,8 @@ CLASSES = {
 def classify(cls, name):
     if cls.startswith('BP_CaveEntrance_') or cls == 'BP_BaseCaveEntrance_C':
         return 'cave'
+    if cls in ('BP_Cave_C','BP_CaveInstance_C'):
+        return 'cave_parent'
     if cls.startswith('BP_GH_DenEntrance'):
         return 'den'
     if cls.startswith('BP_Crevasse'):
@@ -35,6 +37,16 @@ def classify(cls, name):
     if cls=='BP_QuestMarker_C' and (name.startswith('WB_') or 'boss' in name.lower()):
         return 'boss'
     return CLASSES.get(cls)
+
+
+def entrance_position(origin,rotation,offset):
+    # Unreal FRotator stores pitch, yaw, roll in degrees.
+    pitch,yaw,roll=map(math.radians,rotation)
+    x,y,z=offset
+    y,z=y*math.cos(roll)+z*math.sin(roll),z*math.cos(roll)-y*math.sin(roll)
+    x,z=x*math.cos(pitch)-z*math.sin(pitch),z*math.cos(pitch)+x*math.sin(pitch)
+    return (origin[0]+x*math.cos(yaw)-y*math.sin(yaw),
+            origin[1]+x*math.sin(yaw)+y*math.cos(yaw),origin[2]+z)
 
 
 def actors(file):
@@ -65,6 +77,9 @@ def actors(file):
         if kind:
             targets[i]=(kind,names[name])
     found={}
+    entrances={}
+    rotations={}
+    rotation=struct.pack('<ii',names.index('RelativeRotation'),0) if 'RelativeRotation' in names else None
     with file.with_suffix('.uexp').open('rb') as f, mmap.mmap(f.fileno(),0,access=mmap.ACCESS_READ) as body:
         for link,owner,name,size,offset in exports[1:]:
             if owner not in targets:
@@ -76,12 +91,23 @@ def actors(file):
             x,y,z=struct.unpack_from('<3f',body,k+49)
             if not all(map(math.isfinite,(x,y,z))):
                 continue
+            if targets[owner][0]=='cave_parent':
+                if 'CaveEntranceComponent' in names[name]:
+                    entrances.setdefault(owner,[]).append((x,y,z))
+                if names[name] in ('DefaultSceneRoot','RootComponent','Root') and rotation:
+                    r=body.find(rotation,start,start+size)
+                    if r>=0 and r+61<=start+size and struct.unpack_from('<i',body,r+16)[0]==12:
+                        rotations[owner]=struct.unpack_from('<3f',body,r+49)
             # Prefer the root over mesh offsets and other attached components.
             rank=(names[name] in ('DefaultSceneRoot','RootComponent','Root'),link<0 and imports[-link]=='SceneComponent',abs(x)+abs(y))
             if owner not in found or rank>found[owner][0]:
                 found[owner]=(rank,x,y,z)
     for owner,(_,x,y,z) in found.items():
         kind,name=targets[owner]
+        if kind=='cave_parent':
+            for offset in entrances.get(owner,[(0,0,0)]):
+                yield 'cave_offset',*entrance_position((x,y,z),rotations.get(owner,(0,0,0)),offset),''
+            continue
         title=''
         if kind in ('boss','mission','den'):
             title=re.sub(r'^(QM_|WB_|BP_)|_GENERATED$', '', name).replace('_',' ')
@@ -157,12 +183,25 @@ def prepare(root,content,cache,number,token,paks):
         extract(root,paks,work,'*/'+world+'.*',[main])
         extract(root,paks,work,'*'+tag+'_Generated_x*.*',chunks)
         skipped=0
+        explicit=[]
+        offsets=[]
         for path in work.rglob('*.umap'):
             try:
                 for point in actors(path):
-                    add(*point)
+                    if point[0]=='cave_offset':
+                        offsets.append(point[1:])
+                    elif point[0]=='cave':
+                        explicit.append(point[1:])
+                    else:
+                        add(*point)
             except (OSError,struct.error,IndexError,ValueError):
                 skipped+=1
+        # An entrance mesh can sit several metres from its actual trigger.
+        for point in offsets:
+            add('cave',*point)
+        for x,y,z,title in explicit:
+            if not any(math.dist((x,y,z),other[:3])<1000 for other in offsets):
+                add('cave',x,y,z,title)
         result=dict(size=size,points=points,token=token,skipped=skipped)
         (staging/'points.json').write_text(json.dumps(result),encoding='utf8')
         staging.rename(folder)
@@ -178,7 +217,7 @@ def dispatch(root,content,cache,request):
         x,y=int(request['x']),int(request['y'])
         return base64.b64encode((cache/token/f'{x}-{y}.bc1').read_bytes()).decode()
     paks={}
-    stamp=[str(number),str(content)]
+    stamp=["entrances-v2",str(number),str(content)]
     for path in sorted((content/'Paks').glob('pakchunk0_s*-WindowsNoEditor.pak')):
         m=re.fullmatch(r'pakchunk0_s(\d+)-WindowsNoEditor.pak',path.name)
         if m:

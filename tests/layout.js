@@ -224,7 +224,7 @@ async function testLayout() {
       await page.click('#'+control);
     }
     assert.deepEqual(await page.evaluate(()=>window.reports),[
-      'Original IMM\nInstalled version 2.5.2','Original IMM 2.5.2 is up to date.','Louxav IMM 0.0.30 is up to date.'
+      'Original IMM\nInstalled version 2.5.2','Original IMM 2.5.2 is up to date.','Louxav IMM 0.0.31 is up to date.'
     ]);
     await page.setViewportSize({width:1200,height:700});
     await page.click('#game');
@@ -249,7 +249,7 @@ async function testLayout() {
     assert(await page.evaluate(()=>document.querySelector('#trainer').clientWidth>innerWidth*0.9));
     assert.equal(await page.locator('[role=switch]').count(),5);
     await page.getByText('Search Item',{exact:true}).click();
-    const pin=page.locator('#item_menu .gift_row').filter({hasText:'Uranium_Rod'}).locator('.star');
+    const pin=page.locator('#item_menu .gift_row').filter({hasText:'Uranium Rod'}).locator('.star');
     await pin.click();
     await page.waitForSelector('#item_menu .gift_row:first-child .star[aria-pressed=true]');
     assert(!(await page.evaluate(()=>window.gift)));
@@ -259,10 +259,10 @@ async function testLayout() {
     await page.waitForSelector('#item_menu .gift_row:first-child .star[aria-pressed=true]');
     await pin.click();
     await page.waitForSelector('#item_menu .gift_row:first-child .star[aria-pressed=false]');
-    for(const [query,key] of [['uranium ore','Uranium_Raw'],['uranium rods','Uranium_Rod'],['concrete walls','Concrete_Wall']]){
+    for(const [query,key] of [['uranium ore','Raw Uranium'],['uranium rods','Uranium Rod'],['Concrete_Wall','Concrete Wall'],['concrete walls','Concrete Wall']]){
       await page.fill('#item_menu input',query);
       await page.waitForSelector('#item_menu button');
-      assert((await page.locator('#item_menu button').first().innerText()).includes(key));
+      assert.equal(await page.locator('#item_menu button').first().innerText(),key);
     }
     await page.fill('#item_menu input','concrete');
     await page.locator('#item_menu button').first().click();
