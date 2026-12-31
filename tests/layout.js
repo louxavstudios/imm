@@ -224,7 +224,7 @@ async function testLayout() {
       await page.click('#'+control);
     }
     assert.deepEqual(await page.evaluate(()=>window.reports),[
-      'Original IMM\nInstalled version 2.5.2','Original IMM 2.5.2 is up to date.','Louxav IMM 0.0.32 is up to date.'
+      'Original IMM\nInstalled version 2.5.2','Original IMM 2.5.2 is up to date.','Louxav IMM 0.0.33 is up to date.'
     ]);
     await page.setViewportSize({width:1200,height:700});
     await page.click('#game');
@@ -275,6 +275,7 @@ async function testLayout() {
     await item_input.press('Enter');
     const focused=()=>page.locator('#item_menu .gift_row > button:focus').innerText();
     assert.equal(await focused(),'Raw Uranium');
+    assert.equal(await page.locator('#item_menu .gift_row:focus-within').evaluate(row=>getComputedStyle(row).boxShadow),'none');
     for(const key of ['ArrowDown','ArrowUp','s','w']){
       await page.keyboard.press(key);
       assert.equal(await focused(),['ArrowDown','s'].includes(key)?'Uranium Rod':'Raw Uranium');

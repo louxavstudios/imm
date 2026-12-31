@@ -211,5 +211,5 @@ img.placeholder{object-fit:cover}
 #item_menu form button{width:auto;background:#333;padding:8px 11px}
 #item_menu form button[type=submit]{background:#f4f4f4;color:#141414}
 
-#item_menu .gift_row:has(>button:first-child:focus-visible){background:#393939;box-shadow:inset 3px 0 #f4c653}
+#item_menu .gift_row:has(>button:first-child:focus-visible){background:#393939}
 #item_menu .gift_row>button:first-child:focus-visible{outline:none;color:white}
