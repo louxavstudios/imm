@@ -1,7 +1,8 @@
 (() => {
   const toggle=document.querySelector('#mute_sounds');
-  const clips=['100026','100027'].map(id=>{
-    const clip=new Audio('https://api.louxav.com/cdn/louxav/bucket/assets/'+id+'.mp3');
+  const clips=['https://api.louxav.com/cdn/louxav/bucket/assets/100026.mp3',
+               'https://api.louxav.com/cdn/louxav/bucket/assets/100027.mp3'].map(url=>{
+    const clip=new Audio(url);
     clip.preload='auto';
     return clip;
   });

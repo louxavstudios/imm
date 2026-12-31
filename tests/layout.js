@@ -80,6 +80,16 @@ async function testLayout() {
         (req.mode==='paste'?config:req.mode==='apply'?req.config:null):{status:'current',installed:'2.5.2',latest:'2.5.2'}};};
     });
     const {readFileSync}=require('node:fs');
+    for(const id of [100026,100027]){
+      const bytes=readFileSync('audio/'+id+'.mp3').toString('base64');
+      const duration=await page.evaluate(async encoded=>{
+        const context=new OfflineAudioContext(1,44100,44100);
+        const raw=Uint8Array.from(atob(encoded),c=>c.charCodeAt(0));
+        return (await context.decodeAudioData(raw.buffer)).duration;
+      },bytes);
+      assert(duration>0);
+      console.log('Decoded sound',id,duration);
+    }
     const entry=readFileSync('ui/pages/index.html','utf8');
     const library=readFileSync('ui/pages/Notification.js','utf8');
     const test_page=resolve('ui/pages/test-'+process.pid+'.html');
@@ -258,7 +268,7 @@ async function testLayout() {
       await page.click('#'+control);
     }
     assert.deepEqual(await page.evaluate(()=>window.reports),[
-      'Original IMM\nInstalled version 2.5.2','Original IMM 2.5.2 is up to date.','Louxav IMM 0.0.38 is up to date.'
+      'Original IMM\nInstalled version 2.5.2','Original IMM 2.5.2 is up to date.','Louxav IMM 0.0.39 is up to date.'
     ]);
     await page.setViewportSize({width:1200,height:700});
     await page.click('#game');

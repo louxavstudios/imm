@@ -11,7 +11,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-VERSION = '0.0.38'
+VERSION = '0.0.39'
 REPO = 'louxavstudios/imm'
 API = f'https://api.github.com/repos/{REPO}/releases/latest'
 DOWNLOAD = f'https://github.com/{REPO}/releases/download/'
