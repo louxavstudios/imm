@@ -39,7 +39,7 @@ async function testLayout() {
         if(req.action==='items') return {result:{favourites:window.pins||[],items:{Concrete_Wall:'Concrete Wall',Wood:'Wood',Uranium_Raw:'Raw Uranium',Uranium_Rod:'Uranium Rod'}}};
         if(req.action==='give_item'){window.gift=req.item;window.amount=req.amount;return {result:{complete:true,message:'Added '+req.amount+' × Concrete Wall to your backpack.'}};}
         if(req.action==='graphics'){
-          if(req.operation!=='preview'){window.applied=req.operation==='apply';return 'Saved';}
+          if(req.operation!=='preview'){window.applied=req.operation==='apply';return {result:'Saved'};}
           return {result:{specs:{gpu:'RTX 4060',cpu:'Ryzen',ram:16,vram:8192,width:1920,height:1080,hz:60},changes:window.applied?[]:['Effects Medium to Low'],cap:60,backup:!!window.applied,running:false}};
         }
         if (req.action==='cheats') {
