@@ -4,7 +4,7 @@ import os
 import re
 import time
 
-KEYS = ('build', 'workshop', 'biolab', 'god', 'carry', 'guests', 'storms')
+KEYS = ('build', 'workshop', 'biolab', 'god', 'carry', 'guests', 'storms', 'upgrades')
 
 
 def items(root):
@@ -103,8 +103,8 @@ def control(content, request, *, installation_only=False):
         return offline('UE4SS installation incomplete. Check the game folder for dwmapi.dll.')
     if not (folder/'enabled.txt').is_file() or not (folder/'Scripts/main.lua').is_file():
         return offline('UE4SS detected. Click Setup to install the IMM companion.')
-    if '-- IMM items v9' not in (folder/'Scripts/main.lua').read_text(encoding='utf8'):
-        return dict(ready=False,installed=False,upgrade=True,message='Update the IMM companion for Disable Storms and Unlimited Carry, then restart Icarus.')
+    if '-- IMM items v10' not in (folder/'Scripts/main.lua').read_text(encoding='utf8'):
+        return dict(ready=False,installed=False,upgrade=True,message='Update the IMM companion for Free Upgrades, then restart Icarus.')
     if installation_only:
         return offline('Launch Icarus to enable cheats.', True)
     if (folder/'user-channel.txt').is_file():
@@ -114,21 +114,21 @@ def control(content, request, *, installation_only=False):
         if abs(time.time() - status.stat().st_mtime) > 8:
             raise ValueError
         session, flags, *details = status.read_text('ascii').strip().split()
-        if 'items9' not in details:
+        if 'items10' not in details:
             return offline('Restart Icarus to load the updated companion.', installed=True)
-        if not re.fullmatch(r'\d+', session) or not re.fullmatch('[01E]{7}', flags):
+        if not re.fullmatch(r'\d+', session) or not re.fullmatch('[01E]{8}', flags):
             raise ValueError
     except (OSError, ValueError):
         return offline('Waiting for the companion. Restart Icarus after installation and check that UE4SS 4 loaded LouxavIMM.', installed=True)
     path = folder / 'request.txt'
-    desired = '0000000'
+    desired = '00000000'
     if path.exists():
         raw = path.read_text('ascii').strip()
-        if re.fullmatch(session + ' [01]{7}', raw):
+        if re.fullmatch(session + ' [01]{8}', raw):
             desired = raw.split()[1]
     if 'toggle' in request:
         i = KEYS.index(request['toggle'])
-        if request['toggle'] in ('guests','storms') and 'host' not in details and desired[i]=='0':
+        if request['toggle'] in ('guests','storms','upgrades') and 'host' not in details and desired[i]=='0':
             raise ValueError('Only the host can enable this option.')
         desired = desired[:i] + ('1' if desired[i]=='0' else '0') + desired[i+1:]
         tmp = path.with_suffix('.tmp')
@@ -162,10 +162,10 @@ def control(content, request, *, installation_only=False):
 
 
 LUA = r"""
--- IMM items v9
+-- IMM items v10
 local dir = [==[@DIR@]==]
 local session = tostring(os.time())
-local states = {"0","0","0","0","0","0","0"}
+local states = {"0","0","0","0","0","0","0","0"}
 local saved = {}
 local function find(name)
     for _,dt in ipairs(FindAllOf("DataTable") or {}) do
@@ -540,6 +540,58 @@ local function carry(enable)
     end
 end
 
+-- D_CharacterGrowth points only. Leave XP, attributes and learned ranks alone.
+local growthNames={"PlayerBlueprint","PlayerTalent","SoloTalent","MountTalent","PetTalent","SettlementTalent"}
+local function growthAsset(name,load)
+    local path="/Game/Data/Character/C_"..name.."Growth"
+    path=path..".C_"..name.."Growth"
+    local curve=StaticFindObject(path)
+    if load and not valid(curve) then
+        LoadAsset(path)
+        curve=StaticFindObject(path)
+    end
+    return curve
+end
+local function restoreGrowth(cache)
+    for name,entry in pairs(cache) do
+        local curve=growthAsset(name,false)
+        if valid(curve) and curve:GetAddress()==entry.address then
+            curve.FloatCurve.Keys:ForEach(function(i,ref)
+                local old=entry.keys[i]
+                local key=ref:get()
+                if old and key.Time==old.time and key.Value==old.boost then
+                    key.Value=old.value
+                    assert(key.Value==old.value,"Could not restore "..name)
+                end
+            end)
+        end
+    end
+end
+local function upgrades(enable,cache)
+    if not enable then return restoreGrowth(cache) end
+    assert(host(localPlayer()),"Enter a solo or hosted prospect first")
+    local ok,err=pcall(function()
+        for _,name in ipairs(growthNames) do
+            local curve=growthAsset(name,true)
+            assert(valid(curve),"Missing point curve "..name)
+            local entry={address=curve:GetAddress(),keys={}}
+            cache[name]=entry
+            curve.FloatCurve.Keys:ForEach(function(i,ref)
+                local key=ref:get()
+                -- More than the 4,262 rank rewards in the current D_Talents.
+                local old={time=key.Time,value=key.Value,boost=key.Value+5000}
+                entry.keys[i]=old
+                key.Value=old.boost
+                assert(key.Value==old.boost,"Cannot edit "..name)
+            end)
+            local _,sample=next(entry.keys)
+            assert(sample and math.abs(curve:GetFloatValue(sample.time)-sample.boost)<0.1,
+                   "Point curve verification failed: "..name)
+        end
+    end)
+    if not ok then restoreGrowth(cache);error(err) end
+end
+
 local function change(i, enable, cache)
     if i==1 then
         batchError=false
@@ -552,6 +604,7 @@ local function change(i, enable, cache)
     elseif i==6 then if enable then enableGuests() else disableGuests();syncStamina() end
     elseif i==5 then carry(enable)
     elseif i==7 then storms(enable)
+    elseif i==8 then upgrades(enable,cache)
     end
 end
 
@@ -738,14 +791,14 @@ LoopInGameThreadWithDelay(100,function()
     return false
 end)
 
-local last="0000000"
+local last="00000000"
 LoopInGameThreadWithDelay(750,function()
     local f=io.open(dir.."request.txt","r")
     if f then
-        local bits=(f:read("*l") or ""):match("^"..session.." ([01][01][01][01][01][01][01])$")
+        local bits=(f:read("*l") or ""):match("^"..session.." ([01][01][01][01][01][01][01][01])$")
         f:close()
         if bits then
-            for i=1,7 do
+            for i=1,8 do
                 local want=bits:sub(i,i)
                 if want~=last:sub(i,i) then
                     saved[i]=saved[i] or {}
@@ -756,6 +809,20 @@ LoopInGameThreadWithDelay(750,function()
                 end
             end
             last=bits
+        end
+    end
+    if states[8]=="1" then
+        local ok,err=pcall(function()
+            assert(host(localPlayer()),"Upgrade host changed")
+            for name,entry in pairs(saved[8]) do
+                local curve=growthAsset(name,false)
+                assert(valid(curve) and curve:GetAddress()==entry.address,"Point curve changed: "..name)
+            end
+        end)
+        if not ok then
+            states[8]="E"
+            pcall(restoreGrowth,saved[8])
+            print("[IMM] Free Upgrades: "..tostring(err).."\n")
         end
     end
     processGift()
@@ -769,7 +836,7 @@ LoopInGameThreadWithDelay(750,function()
     end)
     if not ok then role="" end
     local out=io.open(dir.."status.txt","w")
-    if out then out:write(session.." "..table.concat(states).." items9"..role..(remoteGod and " requested" or "")..(remoteCarry and " carry_requested" or "")..(hosting and guestError and " guest_error" or "")..(refillError and " refill_error" or "")..(batchError and " batch_error" or ""));out:close() end
+    if out then out:write(session.." "..table.concat(states).." items10"..role..(remoteGod and " requested" or "")..(remoteCarry and " carry_requested" or "")..(hosting and guestError and " guest_error" or "")..(refillError and " refill_error" or "")..(batchError and " batch_error" or ""));out:close() end
     return false
 end)
 """

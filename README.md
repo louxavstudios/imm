@@ -51,6 +51,8 @@ For co-op, both players should update the companion and restart Icarus. Once in 
 
 Click Update in Cheats if shown and restart Icarus. In a solo or host-approved prospect, use Give Item → Search Item, select a template and enter 1–999 in the row. Press Enter or click Give to confirm. Escape cancels. Check your inventory before retrying. Server rules and inventory space may limit delivery.
 
+**Free Upgrades** temporarily adds 5,000 points to the Tech Tree, Talents, Solo, mount, pet and settlement point curves in solo or hosted prospects. Reopen the tree after toggling. Level, mission and prerequisite gates still apply. Switching off restores normal budgets. Purchased ranks can persist and leave a deficit. Back up your save first.
+
 **Disable Storms** automatically clears active weather across the prospect for solo players and hosts. Other weather events can also end. The clock stays unchanged. Turn it off to allow future weather.
 
 Godmode zeroes stamina action costs while enabled and restores the original costs when disabled. Unlimited Carry overrides the selected player’s reported inventory weight without changing item counts or capacity; inventory slots still apply.

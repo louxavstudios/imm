@@ -617,6 +617,7 @@ const options_game={
   build:['Free Build','Free batch crafting. Furnaces still consume materials.'],
   workshop:['Free Workshop','Remove research and replication costs.'],
   biolab:['Free Biolab','Remove Biolab currency costs.'],
+  upgrades:['Free Upgrades','Solo or host. Extra Tech Tree, Talents, Solo, mount, pet and settlement points. Unlocks may leave a point deficit when disabled.'],
   god:['Godmode','Block damage, prevent stamina consumption and replenish health, hunger, water and oxygen.'],
   storms:['Disable Storms','Solo or host only. Automatically clear all active weather for everyone without advancing time.'],
   carry:['Unlimited Carry','Ignore carried weight without increasing capacity. Inventory slots still apply.'],
@@ -723,7 +724,7 @@ async function syncCheats(change={}) {
     checking_cheats=false;
     if(game_state!=='running'){disableCheats();return;}
     for(const button of document.querySelectorAll('.wallet_trigger,.balance'))button.disabled=!wallet_loaded||saving;
-    for (const [key,control] of Object.entries(switches)) control.disabled=!ready||control.textContent==='Pending'||((key==='guests'||key==='storms')&&!can_manage_guests);
+    for (const [key,control] of Object.entries(switches)) control.disabled=!ready||control.textContent==='Pending'||((key==='guests'||key==='storms'||key==='upgrades')&&!can_manage_guests);
   }
 }
 for (const [key,[name,help]] of Object.entries(options_game)) {
@@ -1150,7 +1151,7 @@ async function checkMirror(manual) {
       }
       if (result.status==='error') throw Error(result.error);
       if (result.status==='current' || result.status==='deferred') {
-        if (manual && result.status==='current') await report('Louxav IMM 0.0.42 is up to date.');
+        if (manual && result.status==='current') await report('Louxav IMM 0.0.43 is up to date.');
         return;
       }
       await new Promise(resolve=>setTimeout(resolve,650));
