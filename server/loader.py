@@ -93,11 +93,12 @@ def install(content):
         if (mod/'Scripts/main.lua').is_file() and (mod/'enabled.txt').is_file():
             script_path=mod/'Scripts/main.lua'
             current=script_path.read_text(encoding='utf8')
-            if '-- IMM items v6' not in current:
+            if '-- IMM items v7' not in current:
                 folder=cheats.channel() if (mod/'user-channel.txt').is_file() else mod
                 directory=folder.as_posix()+'/'
                 template=current.replace(directory,'@DIR@')
-                if hashlib.sha256(template.encode()).hexdigest() not in ('9b34f87207f32ce084cc56c5ddf1e4c4a63273f51dd6e1febdb030576c70485e',
+                if hashlib.sha256(template.encode()).hexdigest() not in ('e3d9fa90ba51f597e9dac900df028935abe1afe796a862682b8ff1350272429c',
+                        '9b34f87207f32ce084cc56c5ddf1e4c4a63273f51dd6e1febdb030576c70485e',
                         'bb03808c529882cc8de5ceda3a849083338b24d15930c2bf19a6d1fd5e965df5',
                         'fc738420336cda90590d660352a182e5808a0c4f2c8fe23c8c461236e2504e28',
                         '9f7563be50344b191e2a4436714d3c8c57270d3e90fe61a2501fb52a317dc4ad',

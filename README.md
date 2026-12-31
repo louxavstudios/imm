@@ -41,11 +41,15 @@ Open **Map** and choose Olympus, Styx, Prometheus, Elysium or one of nine outpos
 
 ## Cheats (experimental)
 
-For solo play only. Back up your saves. Launch Icarus and choose **Cheats → Setup**. IMM downloads and verifies [UE4SS 4.0.0](https://github.com/UE4SS-RE/RE-UE4SS/releases/tag/v4.0.0) if needed and installs the companion. Restart Icarus once. To uninstall, close the game and remove only the `Icarus/Binaries/Win64/ue4ss/Mods/LouxavIMM` folder.
+Use only in trusted private games. Cheating may lead to bans where prohibited. Back up your saves. Launch Icarus and choose **Cheats → Setup**. IMM downloads and verifies [UE4SS 4.0.0](https://github.com/UE4SS-RE/RE-UE4SS/releases/tag/v4.0.0) if needed and installs the companion. Restart Icarus once. To uninstall, close the game and remove only the `Icarus/Binaries/Win64/ue4ss/Mods/LouxavIMM` folder.
 
-Switches reset on game restart. Reopen the crafting, Workshop or Biolab screen after changing costs. Requirements such as research prerequisites, missions and DLC still apply. Godmode tries to refill health, stamina, food, water and oxygen on the host. These controls are unverified in live gameplay. An **On** status confirms a data edit, not a guarantee against death, resource loss or item wear. Restart the game if a change fails.
+Switches reset on game restart. Reopen the crafting, Workshop or Biolab screen after changing costs. Requirements such as research prerequisites, missions and DLC still apply. Godmode tries to refill health, stamina, food, water and oxygen every 100 ms. **Partial** means a refill could not be verified.
 
-Click Update in Cheats if shown and restart Icarus. In a solo or locally hosted prospect, use Give Item → Search Item, select a template and enter 1–999 in the row. Press Enter or click Give to confirm. Escape cancels. Check your inventory before retrying. Server rules and inventory space may limit delivery.
+For co-op, both players should update the companion and restart Icarus. Once in a prospect, the local host can turn on **Allow guest cheats**. This allows every guest to request Godmode and items for their own character through visible game chat. Guests use the usual controls, which send commands such as `!imm god on`, `!imm god off` and `!imm give Uranium_Rod 1`. **Requested** means the command was sent. Check your stats before relying on it. Turning off guest access stops guest refills and leaves delivered items in place. Dedicated servers are unsupported.
+
+ These controls are unverified in live gameplay. An **On** status confirms a data edit, not a guarantee against death, resource loss or item wear. Restart the game if a change fails.
+
+Click Update in Cheats if shown and restart Icarus. In a solo or host-approved prospect, use Give Item → Search Item, select a template and enter 1–999 in the row. Press Enter or click Give to confirm. Escape cancels. Check your inventory before retrying. Server rules and inventory space may limit delivery.
 
 ### Edit local balances
 

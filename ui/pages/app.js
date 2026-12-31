@@ -615,6 +615,7 @@ const options_game={
   workshop:['Free Workshop','Remove research and replication costs.'],
   biolab:['Free Biolab','Remove Biolab currency costs.'],
   god:['Godmode','Block damage and replenish health, stamina, hunger, water and oxygen.'],
+  guests:['Allow guest cheats','Host only. Let all guests request Godmode and items for themselves in chat.'],
   wear:['Unlimited Durability','Prevent tool wear. Re-enter your prospect for starting stats.']
 };
 const switches={};
@@ -633,7 +634,7 @@ async function syncCheats(change={}) {
     for (const [key,control] of Object.entries(switches)) {
       const value=result.states?.[key];
       control.setAttribute('aria-checked',String(value==='on'));
-      control.textContent=({on:'On',error:'Unavailable',pending:'Pending'})[value]||'Off';
+      control.textContent=({on:'On',requested:'Requested',partial:'Partial',error:'Unavailable',pending:'Pending'})[value]||'Off';
       control.title=value==='error'?'Game data unavailable. Click to clear and try again.':options_game[key][1];
     }
   } catch(error) {status.textContent=error.message;}
@@ -904,7 +905,7 @@ function gameState(state) {
   game_state=state;
   const cheats_tab=find('[data-tab="cheats"]');
   cheats_tab.disabled=state!=='running';
-  cheats_tab.title=cheats_tab.disabled?'Launch Icarus to use':'Manage solo gameplay cheats';
+  cheats_tab.title=cheats_tab.disabled?'Launch Icarus to use':'Manage gameplay cheats';
   if (cheats_tab.disabled && active==='cheats') {active='catalog';render();}
   game_button.disabled=game_pending||state==='starting'||state==='stopping';
   game_button.setAttribute('aria-label',labels[state]);
@@ -1023,7 +1024,7 @@ async function checkMirror(manual) {
       }
       if (result.status==='error') throw Error(result.error);
       if (result.status==='current' || result.status==='deferred') {
-        if (manual && result.status==='current') await report('Louxav IMM 0.0.33 is up to date.');
+        if (manual && result.status==='current') await report('Louxav IMM 0.0.34 is up to date.');
         return;
       }
       await new Promise(resolve=>setTimeout(resolve,650));

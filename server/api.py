@@ -266,7 +266,7 @@ def dispatch(request):
             raise ValueError('Launch Icarus to use')
         if any(not job.done() for job in modfiles.jobs.values()):
             raise ValueError('A mod operation is already running.')
-        if not ask('Set up UE4SS 4 and the IMM companion for solo play?\n\n'+str(content.parent/'Binaries/Win64')+'\n\nExisting installations will be preserved. Restart Icarus after setup.'):
+        if not ask('Set up UE4SS 4 and the IMM companion for private games?\n\n'+str(content.parent/'Binaries/Win64')+'\n\nExisting installations will be preserved. Restart Icarus after setup.'):
             return None
         modfiles.jobs['loader'] = modfiles.executor.submit(loader.install,content)
         return 'loader'
@@ -279,6 +279,13 @@ def dispatch(request):
             return dict(session=cheats.control(content,{}).get("session"),items=cheats.items(root),favourites=preferences().get('item_favourites',[]))
         if action=='give_item':
             return cheats.give(root,content,request['item'],request.get('amount'),request.get('session'))
+        if request.get('toggle')=='guests':
+            current=cheats.control(content,{})
+            if current.get('states',{}).get('guests')=='off' and not ask(
+                    'Allow every guest to request Godmode and items for themselves?\n\n'
+                    'Use only in a trusted private game. Commands may appear in chat. '
+                    'Items persist in saves. Cheating may lead to bans where prohibited.'):
+                return current
         return cheats.control(content, request)
     if action in ('game_status','stop_game','game'):
         content=game_folder(root).parent.parent

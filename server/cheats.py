@@ -4,7 +4,7 @@ import os
 import re
 import time
 
-KEYS = ('build', 'workshop', 'biolab', 'god', 'wear')
+KEYS = ('build', 'workshop', 'biolab', 'god', 'wear', 'guests')
 
 
 def items(root):
@@ -70,7 +70,8 @@ def give(root,content,key,amount,session):
                     return dict(complete=False,message=f'Added {added} of {amount} × {catalog[key]}. Check available backpack space.')
                 raise ValueError('The backpack count did not increase. Check available slots and the item requirements.')
             reason={
-                'host':'Enter a solo prospect or host a local game.',
+                'host':'Enter a prospect first.',
+                'guest':'Delivery unconfirmed. Check inventory and ask your host to enable Allow guest cheats.',
                 'backpack':'The active character has no accessible backpack.',
                 'template':'The running game could not load this item template.',
                 'create':'Icarus could not create this item from its template.',
@@ -102,7 +103,7 @@ def control(content, request):
         return offline('UE4SS installation incomplete. Check the game folder for dwmapi.dll.')
     if not (folder/'enabled.txt').is_file() or not (folder/'Scripts/main.lua').is_file():
         return offline('UE4SS detected. Click Setup to install the IMM companion.')
-    if '-- IMM items v6' not in (folder/'Scripts/main.lua').read_text(encoding='utf8'):
+    if '-- IMM items v7' not in (folder/'Scripts/main.lua').read_text(encoding='utf8'):
         return dict(ready=False,installed=False,upgrade=True,message='Update the IMM companion for Give Item and Godmode, then restart Icarus.')
     if (folder/'user-channel.txt').is_file():
         folder = channel()
@@ -111,17 +112,17 @@ def control(content, request):
         if abs(time.time() - status.stat().st_mtime) > 8:
             raise ValueError
         session, flags, *details = status.read_text('ascii').strip().split()
-        if 'items6' not in details:
+        if 'items7' not in details:
             return offline('Restart Icarus to load the updated companion.', installed=True)
-        if not re.fullmatch(r'\d+', session) or not re.fullmatch('[01E]{5}', flags):
+        if not re.fullmatch(r'\d+', session) or not re.fullmatch('[01E]{6}', flags):
             raise ValueError
     except (OSError, ValueError):
         return offline('Waiting for the companion. Restart Icarus after installation and check that UE4SS 4 loaded LouxavIMM.', installed=True)
     path = folder / 'request.txt'
-    desired = '00000'
+    desired = '000000'
     if path.exists():
         raw = path.read_text('ascii').strip()
-        if re.fullmatch(session + ' [01]{5}', raw):
+        if re.fullmatch(session + ' [01]{6}', raw):
             desired = raw.split()[1]
     if 'toggle' in request:
         i = KEYS.index(request['toggle'])
@@ -138,18 +139,25 @@ def control(content, request):
     message = 'Connected · On confirms a game data change. Reopen crafting or shop screens to refresh costs.'
     if 'batch_error' in details:
         message = 'Free crafting is active but batch processing is unavailable. Check UE4SS.log.'
+    if 'requested' in details and states['god']=='on':
+        states['god']='requested'
+        message='Godmode requested in chat. Your host must enable Allow guest cheats.'
+    if 'guest_error' in details:
+        message='Could not verify every guest survival stat. Check UE4SS.log.'
     if 'refill_error' in details:
-        message='Godmode is partial. Live survival refills require a supported solo or host session.'
+        if states['god']=='on':
+            states['god']='partial'
+        message='Could not verify every survival stat. Check UE4SS.log.'
     if 'E' in flags:
         message = 'Some data could not be changed. Check UE4SS.log and restart Icarus to clear partial changes.'
     return dict(ready=True, session=session, installed=True, states=states, message=message)
 
 
 LUA = r"""
--- IMM items v6
+-- IMM items v7
 local dir = [==[@DIR@]==]
 local session = tostring(os.time())
-local states = {"0","0","0","0","0"}
+local states = {"0","0","0","0","0","0"}
 local saved = {}
 local function find(name)
     for _,dt in ipairs(FindAllOf("DataTable") or {}) do
@@ -246,6 +254,131 @@ local function batches()
     end
 end
 
+local function localPlayer()
+    return require("UEHelpers").GetPlayerController()
+end
+local function valid(obj) return obj and obj:IsValid() end
+local function active(c)
+    return valid(c) and valid(c.Pawn)
+end
+local function host(c)
+    return active(c) and c.Pawn:HasAuthority()
+end
+
+local protected={}
+local guests={}
+local guestQueue={}
+local hookReady=false
+local hosting=nil
+local refillError=false
+local reported={}
+local function release(id)
+    local pawn=protected[id]
+    if valid(pawn) then pawn.bCanBeDamaged=true end
+    protected[id]=nil
+    reported[id]=nil
+end
+local function refill(c)
+    local pawn=c.Pawn
+    local id=c:GetAddress()
+    if protected[id] and (not valid(protected[id]) or protected[id]:GetAddress()~=pawn:GetAddress()) then release(id) end
+    if pawn.bCanBeDamaged then
+        pawn.bCanBeDamaged=false
+        protected[id]=pawn
+    end
+    local sources={}
+    local function source(fn)
+        local ok,obj=pcall(fn)
+        if ok and valid(obj) then sources[#sources+1]=obj end
+    end
+    source(function() return pawn:GetSurvivalCharacterState() end)
+    source(function() return pawn:GetPlayerCharacterState() end)
+    source(function() return pawn.CharacterState end)
+    source(function() return pawn.ActorState end)
+    source(function() return pawn end)
+    local missing={}
+    for _,stat in ipairs({"Health","Oxygen","Water","Food","Stamina"}) do
+        local full=false
+        for _,obj in ipairs(sources) do
+            local ok,verified=pcall(function()
+                local cap=obj["GetMax"..stat](obj)
+                local get=obj["Get"..stat]
+                if type(cap)~="number" or cap<=0 then return false end
+                if get(obj)<cap then
+                    local set=obj["Set"..stat]
+                    local success,reason=pcall(function() set(obj,cap) end)
+                    if not success and tostring(reason):find("expected 2 parameters",1,true) then set(obj,cap,false) end
+                end
+                return get(obj)>=cap-0.01
+            end)
+            if ok and verified then full=true;break end
+        end
+        if not full then missing[#missing+1]=stat end
+    end
+    if #missing>0 then
+        if not reported[id] then reported[id]=true;print("[IMM] Unverified stats: "..table.concat(missing,", ").."\n") end
+        return false
+    end
+    reported[id]=nil
+    return true
+end
+
+local function guestCommand(context,message)
+    if not hosting or states[6]~="1" then return end
+    local sender=context:get()
+    if not host(sender) or not host(hosting) or sender:GetAddress()==hosting:GetAddress() then return end
+    local value=message:get()
+    local line=type(value)=="string" and value or value:ToString()
+    local id=sender:GetAddress()
+    if line=="!imm god on" then guests[id]=sender
+    elseif line=="!imm god off" then guests[id]=nil;release(id)
+    else
+        local key,n=line:match("^!imm give ([%w_]+) (%d+)$")
+        if key and #key<=128 and tonumber(n)>=1 and tonumber(n)<=999 and not guestQueue[id] then
+            guestQueue[id]={sender,key,tonumber(n)}
+        end
+    end
+end
+local function enableGuests()
+    local c=localPlayer()
+    assert(host(c),"Only the host can allow guests")
+    if not hookReady then
+        RegisterHook("/Script/Icarus.IcarusPlayerController:ServerSendChatMessage",function(...)
+            local ok,err=pcall(guestCommand,...)
+            if not ok then print("[IMM] Guest request: "..tostring(err).."\n") end
+        end)
+        hookReady=true
+    end
+    hosting=c
+end
+local function disableGuests()
+    hosting=nil
+    for id in pairs(guests) do release(id) end
+    guests={}
+    guestQueue={}
+end
+local function send(c,line)
+    assert(active(c),"Enter a prospect first")
+    c:ServerSendChatMessage(line)
+end
+local selfId=nil
+local remoteGod=false
+local function god(enable)
+    local c=localPlayer()
+    if not enable then
+        if selfId then release(selfId) end
+        selfId=nil
+        refillError=false
+        if remoteGod and active(c) then send(c,"!imm god off") end
+        remoteGod=false
+        return
+    end
+    assert(active(c),"Enter a prospect first")
+    selfId=c:GetAddress()
+    remoteGod=not host(c)
+    if remoteGod then send(c,"!imm god on") end
+end
+
 local function change(i, enable, cache)
     if i==1 then
         batchError=false
@@ -254,57 +387,19 @@ local function change(i, enable, cache)
         costs("D_WorkshopItems",{ResearchCost="Amount",ReplicationCost="Amount"},{},cache,enable)
     elseif i==3 then
         costs("D_LivingItemShopItems",{Cost="Amount"},{},cache,enable)
-    elseif i==4 then
-        stats({["BaseHealthRegenPerMinute_+"]=60000,["BaseHealthRegenDelay_+"]=0,
-            ["BaseStaminaRegenPerMinute_+"]=60000,["BaseStaminaRegenDelay_+"]=0,
-            ["BaseStaminaRegenFromEmptyDelay_+"]=0,["BaseStaminaConsumed_+%"]=-100,
-            ["BaseWaterConsumptionPerHour_+"]=0,["BaseOxygenConsumptionPerHour_+"]=0,
-            ["BaseFoodConsumptionPerHour_+"]=0,["BaseOxygenConsumedPerStaminaUsed_+%"]=0,
-            ["BaseWaterConsumedPerStaminaUsed_+%"]=0},cache,enable)
-        costs("D_StaminaActionCosts",{},{"BeginActionCost","EndActionCost","PerSecondCost"},cache,enable)
+    elseif i==4 then god(enable)
+    elseif i==6 then if enable then enableGuests() else disableGuests() end
     elseif i==5 then
         stats({["BaseItemWear_+%"]=-100,["BaseChanceToNotWearOnUse_%"]=100},cache,enable)
     end
 end
 
-local protected
-local refillError,reportedRefill=false,false
-local function protect(on)
-    local controller=require("UEHelpers").GetPlayerController()
-    local pawn=controller and controller:IsValid() and controller.Pawn
-    if protected and (not on or not pawn or not protected:IsValid() or protected:GetAddress()~=pawn:GetAddress()) then
-        if protected:IsValid() then protected.bCanBeDamaged=true end
-        protected=nil
-    end
-    if on and pawn and pawn:IsValid() and pawn.bCanBeDamaged then
-        pawn.bCanBeDamaged=false
-        protected=pawn
-    end
-    refillError=false
-    if on and pawn and pawn:IsValid() then
-        local ok,err=pcall(function()
-            assert(pawn:HasAuthority(),"Local host required")
-            local proxy=controller:GetNetworkProxyComponent()
-            assert(proxy and proxy:IsValid(),"No survival proxy")
-            proxy:Cheat_AddHealth(100,true)
-            proxy:Cheat_AddFood(100,true)
-            proxy:Cheat_AddWater(100,true)
-            proxy:Cheat_AddOxygen(100,true)
-            proxy:Cheat_AddStamina(100,true)
-        end)
-        if not ok then
-            if not reportedRefill then print("[IMM] "..tostring(err).."\n") end
-            refillError=true
-        end
-        reportedRefill=refillError
-    end
-end
-
 local giftStage
-local function give(key,count)
+local pending
+local function give(key,count,recipient)
     giftStage="host"
-    local controller=require("UEHelpers").GetPlayerController()
-    assert(controller and controller:IsValid() and controller.Pawn:IsValid() and controller.Pawn:HasAuthority(),"Local host required")
+    local controller=recipient or localPlayer()
+    assert(active(controller),"Enter a prospect first")
     local pawn=controller.Pawn
     giftStage="backpack"
     local bag=pawn.BackpackInventory
@@ -326,6 +421,18 @@ local function give(key,count)
         local n=bag:FindItemCountByType(kind,false)
         assert(type(n)=="number","No backpack count")
         return n
+    end
+    if not host(controller) then
+        assert(not recipient)
+        local kind=template.ItemStaticData
+        local before=total(kind)
+        giftStage="guest"
+        send(controller,"!imm give "..key.." "..count)
+        pending={read=function()
+            assert(valid(bag))
+            return total(kind)-before
+        end,count=count,expires=os.time()+5}
+        return
     end
     local added=0
     for i=1,count do
@@ -357,6 +464,15 @@ end
 
 local lastGift
 local function processGift()
+    if pending then
+        local ok,delta=pcall(pending.read)
+        if ok and delta<pending.count and os.time()<pending.expires then return end
+        local reply=io.open(dir.."given.txt","w")
+        local result=ok and delta>0 and math.min(delta,pending.count) or "guest"
+        if reply then reply:write(pending.id.." "..result);reply:close() end
+        pending=nil
+        return
+    end
     local path=dir.."give.txt"
     local file=io.open(path,"r")
     if not file then return end
@@ -367,6 +483,7 @@ local function processGift()
     if not id or id==lastGift or tonumber(n)<1 or tonumber(n)>999 then return end
     lastGift=id
     local ok,err=pcall(give,key,tonumber(n))
+    if ok and pending then pending.id=id;return end
     if not ok then
         print("[IMM] "..key.." "..giftStage.." "..tostring(err).."\n")
         if tostring(err):find("Out' parameter",1,true) then giftStage="binding" end
@@ -375,14 +492,60 @@ local function processGift()
     if reply then reply:write(id.." "..(ok and tostring(err) or giftStage));reply:close() end
 end
 
-local last="00000"
+local guestError=false
+local function maintain()
+    local c=localPlayer()
+    if states[4]=="1" then
+        if not active(c) or c:GetAddress()~=selfId or host(c)==remoteGod then
+            release(selfId)
+            selfId=nil
+            remoteGod=false
+            states[4]="E"
+        elseif not remoteGod then
+            local ok,verified=pcall(refill,c)
+            refillError=not (ok and verified)
+        end
+    end
+    if not hosting then return end
+    if not host(c) or not host(hosting) or c:GetAddress()~=hosting:GetAddress() then
+        disableGuests()
+        states[6]="E"
+        return
+    end
+    for id,guest in pairs(guests) do
+        if host(guest) then
+            local ok,verified=pcall(refill,guest)
+            if not ok or not verified then guestError=true end
+        else
+            release(id)
+            guests[id]=nil
+        end
+    end
+    for id,entry in pairs(guestQueue) do
+        guestQueue[id]=nil
+        if host(entry[1]) then
+            local ok,err=pcall(give,entry[2],entry[3],entry[1])
+            if not ok then print("[IMM] Guest gift: "..tostring(err).."\n") end
+        end
+    end
+end
+LoopInGameThreadWithDelay(100,function()
+    if hosting or states[4]=="1" then
+        guestError=false
+        local ok,err=pcall(maintain)
+        if not ok then refillError=true end
+    end
+    return false
+end)
+
+local last="000000"
 LoopInGameThreadWithDelay(750,function()
     local f=io.open(dir.."request.txt","r")
     if f then
-        local bits=(f:read("*l") or ""):match("^"..session.." ([01][01][01][01][01])$")
+        local bits=(f:read("*l") or ""):match("^"..session.." ([01][01][01][01][01][01])$")
         f:close()
         if bits then
-            for i=1,5 do
+            for i=1,6 do
                 local want=bits:sub(i,i)
                 if want~=last:sub(i,i) then
                     saved[i]=saved[i] or {}
@@ -395,17 +558,13 @@ LoopInGameThreadWithDelay(750,function()
             last=bits
         end
     end
-    if states[4]=="1" or protected then
-        local ok,err=pcall(protect,states[4]=="1")
-        if not ok then states[4]="E";print("[IMM] "..tostring(err).."\n") end
-    end
     processGift()
     if states[1]=="1" and not batchError then
         local ok,err=pcall(batches)
         if not ok then batchError=true;print("[IMM] "..tostring(err).."\n") end
     end
     local out=io.open(dir.."status.txt","w")
-    if out then out:write(session.." "..table.concat(states).." items6"..(refillError and " refill_error" or "")..(batchError and " batch_error" or ""));out:close() end
+    if out then out:write(session.." "..table.concat(states).." items7"..(remoteGod and " requested" or "")..(hosting and guestError and " guest_error" or "")..(refillError and " refill_error" or "")..(batchError and " batch_error" or ""));out:close() end
     return false
 end)
 """

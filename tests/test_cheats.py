@@ -32,14 +32,14 @@ class Companion(unittest.TestCase):
             (mod/'enabled.txt').touch()
             self.assertNotIn('@DIR@',(mod/'Scripts/main.lua').read_text(encoding='utf8'))
             status = channel/'status.txt'
-            status.write_text('42 00000 items6')
+            status.write_text('42 000000 items7')
             self.assertEqual(check(toggle='build')['states']['build'],'pending')
             self.assertEqual(check(toggle='wear')['states']['wear'],'pending')
-            self.assertEqual((channel/'request.txt').read_text(),'42 10001')
-            status.write_text('42 1000E items6')
+            self.assertEqual((channel/'request.txt').read_text(),'42 100010')
+            status.write_text('42 1000E0 items7')
             self.assertEqual(check()['states']['build'],'on')
             self.assertEqual(check()['states']['wear'],'error')
-            status.write_text('43 00000 items6')
+            status.write_text('43 000000 items7')
             self.assertEqual(set(check()['states'].values()),{'off'})
             with self.assertRaises(ValueError):
                 check(toggle='unexpected')
@@ -60,9 +60,10 @@ class Companion(unittest.TestCase):
             folder = Path(temp)
             lua = LuaRuntime()
             lua.execute("""
-                function LoopInGameThreadWithDelay(ms,fn) tick=fn end
+                function LoopInGameThreadWithDelay(ms,fn) if ms==100 then maintain=fn else tick=function() fn();maintain() end end end
+                function RegisterHook(path,fn) chat=fn end
                 function FName(name) return name end
-                local pawn={bCanBeDamaged=true,IsValid=function() return true end,GetAddress=function() return 1 end}
+                pawn={bCanBeDamaged=true,IsValid=function() return true end,GetAddress=function() return 1 end}
                 gifts=0
                 pawn.BackpackInventory={IsValid=pawn.IsValid}
                 function pawn.BackpackInventory:FindItemCountByType(kind,option) assert(option==false);return gifts end
@@ -82,9 +83,10 @@ class Companion(unittest.TestCase):
                 end
                 function pawn:HasAuthority() return true end
                 refills={}
-                local proxy={IsValid=pawn.IsValid}
                 for _,name in ipairs({"Food","Oxygen","Health","Water","Stamina"}) do
-                    proxy["Cheat_Add"..name]=function(self,n,percent) assert(percent);refills[name]=n end
+                    pawn["GetMax"..name]=function() return 100 end
+                    pawn["Get"..name]=function() return refills[name] or 5 end
+                    pawn["Set"..name]=function(self,n) refills[name]=n end
                 end
                 station={IsValid=pawn.IsValid,bProcessorActive=true,ProcessingItem={CraftCount=100}}
                 function station:GetRecipeSet() return {RowName="Cement_Mixer"} end
@@ -93,7 +95,7 @@ class Companion(unittest.TestCase):
                     self.ProcessingItem.CraftCount=self.ProcessingItem.CraftCount-1
                 end
                 package.preload.UEHelpers=function() return {GetPlayerController=function()
-                    return {IsValid=pawn.IsValid,Pawn=pawn,GetNetworkProxyComponent=function() return proxy end}
+                    return {IsValid=pawn.IsValid,GetAddress=function() return 2 end,Pawn=pawn,GetNetworkProxyComponent=function() return proxy end}
                 end} end
                 local stats={}
                 function stats:Contains(k) return self[k.Value]~=nil end
@@ -143,7 +145,7 @@ class Companion(unittest.TestCase):
             (folder/'give.txt').write_text(session+' aaa Invalid 1')
             tick()
             self.assertEqual((folder/'given.txt').read_text(),'aaa template')
-            for flags,count in [('11111',0),('00000',6)]:
+            for flags,count in [('111111',0),('000000',6)]:
                 (folder/'request.txt').write_text(session+' '+flags)
                 tick()
                 tick()
@@ -151,8 +153,46 @@ class Companion(unittest.TestCase):
                     self.assertEqual(lua.globals().refills[stat],100)
                 self.assertEqual(lua.eval('ore.Count'),3)
                 self.assertEqual(lua.eval('station.ProcessingItem.CraftCount'),0)
-                self.assertEqual(status.read_text(),session+' '+flags+' items6')
+                self.assertEqual(status.read_text(),session+' '+flags+' items7')
                 self.assertEqual(lua.eval('tables[2].item.Count'),count)
+                if count==0:
+                    lua.execute("""
+                        guestPawn=setmetatable({bCanBeDamaged=true,BackpackInventory={
+                            IsValid=pawn.IsValid,FindItemCountByType=function() return received end,
+                            AutomaticallyPlaceItem=function() received=received+1 end
+                        }},{__index=pawn})
+                        received=0
+                        guest={IsValid=pawn.IsValid,Pawn=guestPawn,GetAddress=function() return 3 end}
+                        function request(line)
+                            chat({get=function() return guest end},{get=function() return line end})
+                        end
+                        request("!imm god on")
+                        request("!imm give Uranium_Rod 1000")
+                        request("!imm give Uranium_Rod 2")
+                        maintain()
+                        assert(not guestPawn.bCanBeDamaged and received==2 and gifts==12)
+                    """)
+            lua.execute("""
+                request("!imm give Uranium_Rod 1")
+                maintain()
+                assert(guestPawn.bCanBeDamaged and pawn.bCanBeDamaged and received==2)
+                function pawn:HasAuthority() return false end
+                require("UEHelpers").GetPlayerController=function()
+                    return {IsValid=pawn.IsValid,Pawn=pawn,GetAddress=function() return 2 end,
+                        ServerSendChatMessage=function(self,line) sent=line end}
+                end
+            """)
+            (folder/'request.txt').write_text(session+' 000100')
+            tick()
+            self.assertEqual(lua.globals().sent,'!imm god on')
+            self.assertIn('requested',status.read_text())
+            (folder/'give.txt').write_text(session+' bbb Uranium_Rod 2')
+            tick()
+            self.assertEqual(lua.globals().sent,'!imm give Uranium_Rod 2')
+            self.assertEqual(lua.globals().gifts,12)
+            lua.execute('gifts=14')
+            tick()
+            self.assertEqual((folder/'given.txt').read_text(),'bbb 2')
 
     def test_setup_integrity(self):
         with tempfile.TemporaryDirectory() as temp:
