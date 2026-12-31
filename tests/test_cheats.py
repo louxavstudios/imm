@@ -32,19 +32,41 @@ class Companion(unittest.TestCase):
             (mod/'enabled.txt').touch()
             self.assertNotIn('@DIR@',(mod/'Scripts/main.lua').read_text(encoding='utf8'))
             status = channel/'status.txt'
-            status.write_text('42 000000 items7')
+            status.write_text('42 000000 items8 host')
             self.assertEqual(check(toggle='build')['states']['build'],'pending')
-            self.assertEqual(check(toggle='wear')['states']['wear'],'pending')
+            self.assertEqual(check(toggle='carry')['states']['carry'],'pending')
             self.assertEqual((channel/'request.txt').read_text(),'42 100010')
-            status.write_text('42 1000E0 items7')
+            status.write_text('42 1000E0 items8 host')
             self.assertEqual(check()['states']['build'],'on')
-            self.assertEqual(check()['states']['wear'],'error')
-            status.write_text('43 000000 items7')
+            self.assertEqual(check()['states']['carry'],'error')
+            status.write_text('43 000000 items8 host')
             self.assertEqual(set(check()['states'].values()),{'off'})
             with self.assertRaises(ValueError):
                 check(toggle='unexpected')
+            status.write_text('43 000000 items8 client')
+            self.assertFalse(check()['can_manage_guests'])
+            with self.assertRaisesRegex(ValueError,'Only the host'):
+                check(toggle='guests')
             status.write_text('bad')
             self.assertFalse(check()['ready'])
+
+    def test_upgrade_previous_companion(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root=Path(temp)
+            win=root/'Binaries/Win64'
+            mod=win/'ue4ss/Mods/LouxavIMM'
+            scripts=mod/'Scripts'
+            scripts.mkdir(parents=True)
+            (win/'Icarus-Win64-Shipping.exe').touch()
+            (win/'dwmapi.dll').touch()
+            (win/'ue4ss/UE4SS.dll').touch()
+            (mod/'enabled.txt').touch()
+            script=scripts/'main.lua'
+            script.write_text('-- IMM items v7\ncustom',encoding='utf8')
+            self.assertTrue(cheats.control(root/'Content',{})['upgrade'])
+            with self.assertRaisesRegex(ValueError,'Custom companion'):
+                setup.install(root/'Content')
+            self.assertEqual(script.read_text(encoding='utf8'),'-- IMM items v7\ncustom')
 
     def test_gift_quantity(self):
         for amount in (True,None,0,1.5,-2,1000,'12'):
@@ -61,9 +83,37 @@ class Companion(unittest.TestCase):
             lua = LuaRuntime()
             lua.execute("""
                 function LoopInGameThreadWithDelay(ms,fn) if ms==100 then maintain=fn else tick=function() fn();maintain() end end end
-                function RegisterHook(path,fn) chat=fn end
+                local hooks={}
+                function RegisterHook(path,fn,post)
+                    hooks[path]=post or fn
+                    if path:find("ServerSendChatMessage",1,true) then chat=fn end
+                end
+                function result(path,obj,value)
+                    local fn=hooks[path]
+                    if fn then
+                        local changed=fn({get=function() return obj end})
+                        if changed~=nil then return changed end
+                    end
+                    return value
+                end
+                function makeInventory(id,weight)
+                    return {weight=weight,GetAddress=function() return id end,IsValid=function() return true end,
+                      GetTotalWeight=function(self) return result("/Script/Icarus.InventoryComponent:GetTotalWeight",self,self.weight) end,
+                      DoInventoryUpdate=function(self) self.updates=(self.updates or 0)+1 end}
+                end
                 function FName(name) return name end
                 pawn={bCanBeDamaged=true,IsValid=function() return true end,GetAddress=function() return 1 end}
+                pawn.Inventory=makeInventory(10,250000)
+                other=makeInventory(20,987654)
+                function pawn:GetCurrentInventoryWeight()
+                    return result("/Game/BP/Player/BP_IcarusPlayerCharacterSurvival.BP_IcarusPlayerCharacterSurvival_C:GetCurrentInventoryWeight",self,self.Inventory:GetTotalWeight())
+                end
+                function pawn:NotifyInventoryWeightChanged(weight)
+                    local fn=hooks["/Script/Icarus.IcarusPlayerCharacterSurvival:NotifyInventoryWeightChanged"]
+                    local value=weight
+                    if fn then fn({get=function() return self end},{set=function(_,n) value=n end}) end
+                    self.displayWeight=value
+                end
                 gifts=0
                 pawn.BackpackInventory={IsValid=pawn.IsValid}
                 function pawn.BackpackInventory:FindItemCountByType(kind,option) assert(option==false);return gifts end
@@ -126,7 +176,7 @@ class Companion(unittest.TestCase):
                     table.insert(tables,{item=entry,IsValid=pawn.IsValid,
                         GetFName=function() return {ToString=function() return name end} end,
                         ForEachRow=function(self,fn) fn("sample",row);if name=="D_ProcessorRecipes" then fn("steel",furnace) end end,
-                        FindRow=function() return row end})
+                        FindRow=function() return row end,row=row})
                 end
             """)
             lua.execute(cheats.LUA.replace('@DIR@',folder.as_posix()+'/'))
@@ -153,11 +203,18 @@ class Companion(unittest.TestCase):
                     self.assertEqual(lua.globals().refills[stat],100)
                 self.assertEqual(lua.eval('ore.Count'),3)
                 self.assertEqual(lua.eval('station.ProcessingItem.CraftCount'),0)
-                self.assertEqual(status.read_text(),session+' '+flags+' items7')
+                self.assertEqual(status.read_text(),session+' '+flags+' items8 host')
                 self.assertEqual(lua.eval('tables[2].item.Count'),count)
+                self.assertEqual(lua.eval('tables[5].row.BeginActionCost'),0 if count==0 else 5)
+                self.assertEqual(lua.eval('pawn.Inventory.weight'),250000)
+                self.assertEqual(lua.eval('pawn:GetCurrentInventoryWeight()'),0 if count==0 else 250000)
+                self.assertEqual(lua.eval('pawn.displayWeight'),0 if count==0 else 250000)
+                self.assertEqual(lua.eval('other:GetTotalWeight()'),987654)
                 if count==0:
+                    lua.execute('refills.Stamina=77;maintain();assert(refills.Stamina==77);refills.Stamina=100')
+                    lua.execute('pawn:NotifyInventoryWeightChanged(9999999);assert(pawn.displayWeight==0)')
                     lua.execute("""
-                        guestPawn=setmetatable({bCanBeDamaged=true,BackpackInventory={
+                        guestPawn=setmetatable({bCanBeDamaged=true,Inventory=makeInventory(30,400000),GetAddress=function() return 4 end,BackpackInventory={
                             IsValid=pawn.IsValid,FindItemCountByType=function() return received end,
                             AutomaticallyPlaceItem=function() received=received+1 end
                         }},{__index=pawn})
@@ -167,15 +224,19 @@ class Companion(unittest.TestCase):
                             chat({get=function() return guest end},{get=function() return line end})
                         end
                         request("!imm god on")
+                        request("!imm carry on")
                         request("!imm give Uranium_Rod 1000")
                         request("!imm give Uranium_Rod 2")
                         maintain()
                         assert(not guestPawn.bCanBeDamaged and received==2 and gifts==12)
+                        assert(guestPawn:GetCurrentInventoryWeight()==0 and guestPawn.displayWeight==0)
+                        assert(guestPawn.Inventory.weight==400000)
                     """)
             lua.execute("""
                 request("!imm give Uranium_Rod 1")
                 maintain()
                 assert(guestPawn.bCanBeDamaged and pawn.bCanBeDamaged and received==2)
+                assert(guestPawn:GetCurrentInventoryWeight()==400000 and guestPawn.displayWeight==400000)
                 function pawn:HasAuthority() return false end
                 require("UEHelpers").GetPlayerController=function()
                     return {IsValid=pawn.IsValid,Pawn=pawn,GetAddress=function() return 2 end,

@@ -213,3 +213,18 @@ img.placeholder{object-fit:cover}
 
 #item_menu .gift_row:has(>button:first-child:focus-visible){background:#393939}
 #item_menu .gift_row>button:first-child:focus-visible{outline:none;color:white}
+
+#cheat_settings_button{margin-left:auto;background:#292929;flex:none;padding:9px}
+#cheat_settings_button:hover{background:#383838}
+#trainer #wallet_profile{margin-left:0}
+#cheat_settings{width:min(520px,calc(100vw - 36px));max-height:calc(100vh - 70px);padding:0;overflow:auto;color:#f5f5f5;background:#222;border:1px solid #414141;border-radius:12px;box-shadow:0 12px 36px #0009}
+#cheat_settings::backdrop{background:#0008}
+.cheat_settings_header{display:flex;align-items:center;justify-content:space-between;padding:14px 18px;border-bottom:1px solid #383838}
+.cheat_settings_header h2{font-size:16px;font-weight:600;margin:0}
+#close_cheat_settings{padding:7px}
+#cheat_preferences>div{display:flex;align-items:center;gap:16px;padding:20px 18px}
+#cheat_preferences small{display:block;color:#aaa;font-size:13px;margin-top:5px;line-height:1.45}
+#cheat_preferences [role=switch]{margin-left:auto;min-width:70px;border-radius:20px;background:#333;flex:none}
+#cheat_preferences [aria-checked=true]{background:#f4c653;color:#161616}
+#cheat_settings_status{border-top:1px solid #383838;padding:12px 18px;color:#aaa;font-size:12px;line-height:1.4}
+@media(max-width:650px){#trainer .tool_head{gap:6px;padding:10px}#trainer .tool_head>span{display:none}}

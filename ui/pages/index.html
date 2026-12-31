@@ -21,7 +21,7 @@ window.EcxoNotification = Notification;
 <button id="close" data-icon="close" title="Close" aria-label="Close"></button>
 </div></div>
 <div id="menu" hidden>
-<strong>Louxav IMM · 0.0.35</strong>
+<strong>Louxav IMM · 0.0.36</strong>
 <button id="mirror" data-icon="update" title="Check for app updates">Check for app updates</button>
 <a id="releases" data-icon="external" href="https://github.com/louxavstudios/imm/releases/latest" target="_blank" rel="noopener noreferrer" title="View releases">View releases</a>
 <hr><strong>Original IMM</strong>
@@ -67,13 +67,19 @@ window.EcxoNotification = Notification;
 <div class="field_notes"><strong>Field notes</strong><span id="hint"></span><button id="next_hint" title="Next field note">Next →</button></div>
 </div>
 <div id="trainer" hidden>
-<div class="tool_head"><h1>Cheats</h1><span>Experimental</span><button id="wallet_profile" disabled>Steam account</button><a href="https://github.com/UE4SS-RE/RE-UE4SS/releases" target="_blank" rel="noopener noreferrer">UE4SS ↗</a><button id="setup_loader" class="primary" title="Install UE4SS 4 and the IMM companion">Setup</button></div>
+<div class="tool_head"><h1>Cheats</h1><span>Experimental</span><button id="cheat_settings_button" data-icon="settings" aria-label="Cheat settings" title="Cheat settings" aria-haspopup="dialog"></button><button id="wallet_profile" disabled>Steam account</button><a href="https://github.com/UE4SS-RE/RE-UE4SS/releases" target="_blank" rel="noopener noreferrer">UE4SS ↗</a><button id="setup_loader" class="primary" title="Install UE4SS 4 and the IMM companion">Setup</button></div>
 <div id="session" role="status"></div>
 
 <div id="wallet_bar" hidden><span id="wallet_status"></span><button id="wallet_clear" hidden>Discard</button></div>
 <div id="switches"></div>
 <p>Private games only. Guest requests appear in chat. Cheats may lead to bans where prohibited. Back up saves before playing.</p>
 </div>
+
+<dialog id="cheat_settings" aria-labelledby="cheat_settings_title">
+  <div class="cheat_settings_header"><h2 id="cheat_settings_title">Cheat settings</h2><button id="close_cheat_settings" data-icon="close" aria-label="Close settings" title="Close settings"></button></div>
+  <div id="cheat_preferences"></div>
+  <div id="cheat_settings_status" role="status"></div>
+</dialog>
 
 <section>
 <div id="left">

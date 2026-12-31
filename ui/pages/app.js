@@ -233,6 +233,7 @@ function render() {
   find('main > section').hidden=active==='map'||active==='cheats';
   find('#atlas').hidden=active!=='map';
   find('#trainer').hidden=active!=='cheats';
+  if(active!=='cheats'&&cheat_settings.open)cheat_settings.close();
   if (active==='map') {layoutMap();return;}
   if (active==='cheats') {syncCheats();if(!wallet_loaded)loadWallet();return;}
   if (!data) return;
@@ -614,41 +615,59 @@ const options_game={
   build:['Free Build','Free batch crafting. Furnaces still consume materials.'],
   workshop:['Free Workshop','Remove research and replication costs.'],
   biolab:['Free Biolab','Remove Biolab currency costs.'],
-  god:['Godmode','Block damage and replenish health, stamina, hunger, water and oxygen.'],
-  guests:['Allow guest cheats','Host only. Let all guests request Godmode and items for themselves in chat.'],
-  wear:['Unlimited Durability','Prevent tool wear. Re-enter your prospect for starting stats.']
+  god:['Godmode','Block damage, prevent stamina consumption and replenish health, hunger, water and oxygen.'],
+  carry:['Unlimited Carry','Ignore carried weight without increasing capacity. Inventory slots still apply.'],
+  guests:['Allow cheats for server clients','Allow your friends in the server to use cheats. Only for hosts.']
 };
 const switches={};
+const cheat_settings=find('#cheat_settings');
+const cheat_settings_button=find('#cheat_settings_button');
+cheat_settings_button.onclick=()=>{
+  closeWalletMenu();
+  cheat_settings.showModal();
+  syncCheats();
+};
+find('#close_cheat_settings').onclick=()=>cheat_settings.close();
+cheat_settings.addEventListener('click',event=>{
+  if(event.target===cheat_settings){
+    const box=cheat_settings.getBoundingClientRect();
+    if(event.clientX<box.left||event.clientX>box.right||event.clientY<box.top||event.clientY>box.bottom)cheat_settings.close();
+  }
+});
+cheat_settings.addEventListener('close',()=>cheat_settings_button.focus());
 let checking_cheats=false, installing_loader=false;
 async function syncCheats(change={}) {
   if (active!=='cheats'||checking_cheats||installing_loader) return;
   checking_cheats=true;
   const status=find('#session');
-  let ready=false;
+  let ready=false, can_manage_guests=false;
   try {
     const result=await request('cheats',change);
     ready=result.ready;
+    can_manage_guests=result.can_manage_guests!==false;
     item_button.disabled=!ready||giving;
     if (!installing_loader) showSetupState(result.installed,result.upgrade);
     status.textContent=result.message;
+    find('#cheat_settings_status').textContent=ready&&!can_manage_guests?'Only the host can change this setting.':result.message;
     for (const [key,control] of Object.entries(switches)) {
       const value=result.states?.[key];
       control.setAttribute('aria-checked',String(value==='on'));
       control.textContent=({on:'On',requested:'Requested',partial:'Partial',error:'Unavailable',pending:'Pending'})[value]||'Off';
-      control.title=value==='error'?'Game data unavailable. Click to clear and try again.':options_game[key][1];
+      control.title=key!=='guests'&&value==='error'?'Game data unavailable. Click to clear and try again.':options_game[key][1];
     }
-  } catch(error) {status.textContent=error.message;}
+  } catch(error) {status.textContent=error.message;find('#cheat_settings_status').textContent=error.message;}
   finally {
     checking_cheats=false;
-    for (const control of Object.values(switches)) control.disabled=!ready||control.textContent==='Pending';
+    for (const [key,control] of Object.entries(switches)) control.disabled=!ready||control.textContent==='Pending'||(key==='guests'&&!can_manage_guests);
   }
 }
 for (const [key,[name,help]] of Object.entries(options_game)) {
-  const row=element('div','',find('#switches'));
+  const row=element('div','',find(key==='guests'?'#cheat_preferences':'#switches'));
+  if(key==='guests')row.title=help;
   const copy=element('div','',row);
   element('strong',name,copy);
   element('small',help,copy);
-  addWallet(row,key);
+  if(key!=='guests')addWallet(row,key);
   const toggle=element('button','Off',row);
   toggle.disabled=true;
   toggle.setAttribute('role','switch');
@@ -867,6 +886,7 @@ request('can_open_manager').then(allowed=>find('#manager').hidden=allowed!==true
 
 search.oninput=()=>{active='catalog';list.scrollTop=0;render();};
 document.onkeydown=event=>{
+  if(cheat_settings.open)return;
   if (event.key==='Escape') {
     if (!zip_menu.hidden) {toggleZip(false);share.focus();}
     else if (filters_open) {toggleFilters(false);filter_toggle.focus();}
@@ -1024,7 +1044,7 @@ async function checkMirror(manual) {
       }
       if (result.status==='error') throw Error(result.error);
       if (result.status==='current' || result.status==='deferred') {
-        if (manual && result.status==='current') await report('Louxav IMM 0.0.35 is up to date.');
+        if (manual && result.status==='current') await report('Louxav IMM 0.0.36 is up to date.');
         return;
       }
       await new Promise(resolve=>setTimeout(resolve,650));

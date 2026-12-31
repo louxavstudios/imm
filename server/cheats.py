@@ -4,7 +4,7 @@ import os
 import re
 import time
 
-KEYS = ('build', 'workshop', 'biolab', 'god', 'wear', 'guests')
+KEYS = ('build', 'workshop', 'biolab', 'god', 'carry', 'guests')
 
 
 def items(root):
@@ -71,7 +71,7 @@ def give(root,content,key,amount,session):
                 raise ValueError('The backpack count did not increase. Check available slots and the item requirements.')
             reason={
                 'host':'Enter a prospect first.',
-                'guest':'Delivery unconfirmed. Check inventory and ask your host to enable Allow guest cheats.',
+                'guest':'Delivery unconfirmed. Check inventory and ask your host to enable Allow cheats for server clients.',
                 'backpack':'The active character has no accessible backpack.',
                 'template':'The running game could not load this item template.',
                 'create':'Icarus could not create this item from its template.',
@@ -103,8 +103,8 @@ def control(content, request):
         return offline('UE4SS installation incomplete. Check the game folder for dwmapi.dll.')
     if not (folder/'enabled.txt').is_file() or not (folder/'Scripts/main.lua').is_file():
         return offline('UE4SS detected. Click Setup to install the IMM companion.')
-    if '-- IMM items v7' not in (folder/'Scripts/main.lua').read_text(encoding='utf8'):
-        return dict(ready=False,installed=False,upgrade=True,message='Update the IMM companion for Give Item and Godmode, then restart Icarus.')
+    if '-- IMM items v8' not in (folder/'Scripts/main.lua').read_text(encoding='utf8'):
+        return dict(ready=False,installed=False,upgrade=True,message='Update the IMM companion for Godmode and Unlimited Carry, then restart Icarus.')
     if (folder/'user-channel.txt').is_file():
         folder = channel()
     status = folder / 'status.txt'
@@ -112,7 +112,7 @@ def control(content, request):
         if abs(time.time() - status.stat().st_mtime) > 8:
             raise ValueError
         session, flags, *details = status.read_text('ascii').strip().split()
-        if 'items7' not in details:
+        if 'items8' not in details:
             return offline('Restart Icarus to load the updated companion.', installed=True)
         if not re.fullmatch(r'\d+', session) or not re.fullmatch('[01E]{6}', flags):
             raise ValueError
@@ -126,6 +126,8 @@ def control(content, request):
             desired = raw.split()[1]
     if 'toggle' in request:
         i = KEYS.index(request['toggle'])
+        if request['toggle']=='guests' and 'host' not in details and desired[i]=='0':
+            raise ValueError('Only the host can allow cheats for server clients.')
         desired = desired[:i] + ('1' if desired[i]=='0' else '0') + desired[i+1:]
         tmp = path.with_suffix('.tmp')
         with tmp.open('x',encoding='ascii') as stream:
@@ -141,20 +143,24 @@ def control(content, request):
         message = 'Free crafting is active but batch processing is unavailable. Check UE4SS.log.'
     if 'requested' in details and states['god']=='on':
         states['god']='requested'
-        message='Godmode requested in chat. Your host must enable Allow guest cheats.'
+        message='Godmode requested in chat. Your host must enable Allow cheats for server clients.'
+    if 'carry_requested' in details and states['carry']=='on':
+        states['carry']='requested'
+        message='Unlimited Carry requested in chat. Your host must enable Allow cheats for server clients.'
     if 'guest_error' in details:
-        message='Could not verify every guest survival stat. Check UE4SS.log.'
+        message='Could not verify every requested guest cheat. Check UE4SS.log.'
     if 'refill_error' in details:
         if states['god']=='on':
             states['god']='partial'
         message='Could not verify every survival stat. Check UE4SS.log.'
     if 'E' in flags:
         message = 'Some data could not be changed. Check UE4SS.log and restart Icarus to clear partial changes.'
-    return dict(ready=True, session=session, installed=True, states=states, message=message)
+    return dict(ready=True, session=session, installed=True, states=states, message=message,
+                can_manage_guests='host' in details)
 
 
 LUA = r"""
--- IMM items v7
+-- IMM items v8
 local dir = [==[@DIR@]==]
 local session = tostring(os.time())
 local states = {"0","0","0","0","0","0"}
@@ -215,18 +221,33 @@ local function costs(name, fields, scalars, cache, enable)
     if enable then assert(changed>0,"No editable costs in "..name) end
 end
 
-local function stats(values, cache, enable)
-    local map=find("D_CharacterStartingStats"):FindRow("Base_Stats").StatsGranted
-    for name,amount in pairs(values) do
-        local key={Value=FName(name)}
-        if enable then
-            if map:Contains(key) then cache[name]=map:Find(key):get() else cache[name]=false end
-            map:Add(key,amount)
-            assert(map:Find(key):get()==amount)
-        elseif cache[name]~=nil and map:Contains(key) and map:Find(key):get()==amount then
-            if cache[name]==false then map:Remove(key) else map:Add(key,cache[name]) end
+-- Match the previous Godmode: prevent stamina expenditure at its source.
+local staminaCache={}
+local staminaEnabled=false
+local function staminaMode(enable)
+    if enable==staminaEnabled and (enable or next(staminaCache)==nil) then return end
+    local fields={"BeginActionCost","EndActionCost","PerSecondCost"}
+    local tableData=find("D_StaminaActionCosts")
+    local seen=0
+    tableData:ForEachRow(function(id,row)
+        for _,field in ipairs(fields) do
+            local key=id..":"..field
+            local n=row[field]
+            if type(n)=="number" then
+                seen=seen+1
+                if enable and n~=0 then
+                    staminaCache[key]=n
+                    row[field]=0
+                    assert(row[field]==0,"Stamina cost unchanged")
+                elseif not enable and staminaCache[key]~=nil and n==0 then
+                    row[field]=staminaCache[key]
+                end
+            end
         end
-    end
+    end)
+    assert(seen>0,"No stamina action costs")
+    staminaEnabled=enable
+    if not enable then staminaCache={} end
 end
 
 local batchError=false
@@ -267,25 +288,26 @@ end
 
 local protected={}
 local guests={}
+local guestCarry={}
 local guestQueue={}
 local hookReady=false
 local hosting=nil
 local refillError=false
 local reported={}
 local function release(id)
-    local pawn=protected[id]
-    if valid(pawn) then pawn.bCanBeDamaged=true end
+    if not id then return end
+    local entry=protected[id]
+    if entry and entry.protect and valid(entry.pawn) then entry.pawn.bCanBeDamaged=entry.damage end
     protected[id]=nil
     reported[id]=nil
 end
-local function refill(c)
+local function refill(c,protect)
     local pawn=c.Pawn
     local id=c:GetAddress()
-    if protected[id] and (not valid(protected[id]) or protected[id]:GetAddress()~=pawn:GetAddress()) then release(id) end
-    if pawn.bCanBeDamaged then
-        pawn.bCanBeDamaged=false
-        protected[id]=pawn
-    end
+    if protected[id] and (not valid(protected[id].pawn) or protected[id].pawn:GetAddress()~=pawn:GetAddress()) then release(id) end
+    local first=protected[id]==nil
+    if first then protected[id]={pawn=pawn,damage=pawn.bCanBeDamaged,protect=protect} end
+    if protect then pawn.bCanBeDamaged=false end
     local sources={}
     local function source(fn)
         local ok,obj=pcall(fn)
@@ -297,7 +319,9 @@ local function refill(c)
     source(function() return pawn.ActorState end)
     source(function() return pawn end)
     local missing={}
-    for _,stat in ipairs({"Health","Oxygen","Water","Food","Stamina"}) do
+    local stats=protect and {"Health","Oxygen","Water","Food"} or {}
+    if first then stats[#stats+1]="Stamina" end
+    for _,stat in ipairs(stats) do
         local full=false
         for _,obj in ipairs(sources) do
             local ok,verified=pcall(function()
@@ -323,6 +347,77 @@ local function refill(c)
     return true
 end
 
+-- The Blueprint queries this inventory component for its total weight.
+-- Override only the selected player's reflected queries, not the capacity stat
+-- or inventory contents. The game's normal weight update runs on both toggles.
+local carryTargets={}
+local carryHooks={}
+local function selectedWeight(obj,kind)
+    if not valid(obj) then return false end
+    local address=obj:GetAddress()
+    for _,entry in pairs(carryTargets) do
+        local target=entry[kind]
+        if valid(entry.pawn) and valid(target) and target:GetAddress()==address then return true end
+    end
+    return false
+end
+local function carryHooksReady()
+    if not carryHooks.inventory then
+        RegisterHook("/Script/Icarus.InventoryComponent:GetTotalWeight",function() end,function(context)
+            if selectedWeight(context:get(),"inventory") then return 0 end
+        end)
+        carryHooks.inventory=true
+    end
+    if not carryHooks.pawn then
+        RegisterHook("/Game/BP/Player/BP_IcarusPlayerCharacterSurvival.BP_IcarusPlayerCharacterSurvival_C:GetCurrentInventoryWeight",function(context)
+            if selectedWeight(context:get(),"pawn") then return 0 end
+        end)
+        carryHooks.pawn=true
+    end
+    if not carryHooks.notify then
+        RegisterHook("/Script/Icarus.IcarusPlayerCharacterSurvival:NotifyInventoryWeightChanged",function(context,weight)
+            if selectedWeight(context:get(),"pawn") then weight:set(0) end
+        end)
+        carryHooks.notify=true
+    end
+end
+local function refreshWeight(entry)
+    if not valid(entry.pawn) or not valid(entry.inventory) then return end
+    entry.inventory:DoInventoryUpdate()
+    entry.pawn:NotifyInventoryWeightChanged(entry.pawn:GetCurrentInventoryWeight())
+end
+local function releaseCarry(id)
+    local entry=carryTargets[id]
+    carryTargets[id]=nil
+    if entry then refreshWeight(entry) end
+end
+local function carryPlayer(c)
+    assert(active(c),"Enter a prospect first")
+    local id=c:GetAddress()
+    local pawn=c.Pawn
+    local inventory=pawn.Inventory
+    assert(valid(inventory),"Player inventory unavailable")
+    local entry=carryTargets[id]
+    if entry and (not valid(entry.pawn) or entry.pawn:GetAddress()~=pawn:GetAddress() or
+                    not valid(entry.inventory) or entry.inventory:GetAddress()~=inventory:GetAddress()) then
+        releaseCarry(id)
+        entry=nil
+    end
+    if not entry then
+        carryHooksReady()
+        entry={pawn=pawn,inventory=inventory}
+        carryTargets[id]=entry
+        local ok,err=pcall(function()
+            assert(inventory:GetTotalWeight()==0 and pawn:GetCurrentInventoryWeight()==0,"Weight override did not register")
+            refreshWeight(entry)
+        end)
+        if not ok then
+            pcall(releaseCarry,id)
+            error(err)
+        end
+    end
+end
+
 local function guestCommand(context,message)
     if not hosting or states[6]~="1" then return end
     local sender=context:get()
@@ -332,6 +427,8 @@ local function guestCommand(context,message)
     local id=sender:GetAddress()
     if line=="!imm god on" then guests[id]=sender
     elseif line=="!imm god off" then guests[id]=nil;release(id)
+    elseif line=="!imm carry on" then guestCarry[id]=sender
+    elseif line=="!imm carry off" then guestCarry[id]=nil;releaseCarry(id)
     else
         local key,n=line:match("^!imm give ([%w_]+) (%d+)$")
         if key and #key<=128 and tonumber(n)>=1 and tonumber(n)<=999 and not guestQueue[id] then
@@ -355,6 +452,8 @@ local function disableGuests()
     hosting=nil
     for id in pairs(guests) do release(id) end
     guests={}
+    for id in pairs(guestCarry) do releaseCarry(id) end
+    guestCarry={}
     guestQueue={}
 end
 local function send(c,line)
@@ -363,6 +462,11 @@ local function send(c,line)
 end
 local selfId=nil
 local remoteGod=false
+local carryId=nil
+local remoteCarry=false
+local function syncStamina()
+    staminaMode(selfId~=nil or next(guests)~=nil)
+end
 local function god(enable)
     local c=localPlayer()
     if not enable then
@@ -371,12 +475,36 @@ local function god(enable)
         refillError=false
         if remoteGod and active(c) then send(c,"!imm god off") end
         remoteGod=false
+        syncStamina()
         return
     end
     assert(active(c),"Enter a prospect first")
+    local ok,err=pcall(staminaMode,true)
+    if not ok then pcall(staminaMode,false);error(err) end
     selfId=c:GetAddress()
     remoteGod=not host(c)
-    if remoteGod then send(c,"!imm god on") end
+    if remoteGod then
+        local ok,err=pcall(send,c,"!imm god on")
+        if not ok then selfId=nil;remoteGod=false;syncStamina();error(err) end
+    end
+end
+local function carry(enable)
+    local c=localPlayer()
+    if not enable then
+        if carryId then releaseCarry(carryId) end
+        carryId=nil
+        if remoteCarry and active(c) then send(c,"!imm carry off") end
+        remoteCarry=false
+        return
+    end
+    assert(active(c),"Enter a prospect first")
+    carryPlayer(c)
+    carryId=c:GetAddress()
+    remoteCarry=not host(c)
+    if remoteCarry then
+        local ok,err=pcall(send,c,"!imm carry on")
+        if not ok then releaseCarry(carryId);carryId=nil;remoteCarry=false;error(err) end
+    end
 end
 
 local function change(i, enable, cache)
@@ -388,9 +516,8 @@ local function change(i, enable, cache)
     elseif i==3 then
         costs("D_LivingItemShopItems",{Cost="Amount"},{},cache,enable)
     elseif i==4 then god(enable)
-    elseif i==6 then if enable then enableGuests() else disableGuests() end
-    elseif i==5 then
-        stats({["BaseItemWear_+%"]=-100,["BaseChanceToNotWearOnUse_%"]=100},cache,enable)
+    elseif i==6 then if enable then enableGuests() else disableGuests();syncStamina() end
+    elseif i==5 then carry(enable)
     end
 end
 
@@ -501,24 +628,55 @@ local function maintain()
             selfId=nil
             remoteGod=false
             states[4]="E"
-        elseif not remoteGod then
-            local ok,verified=pcall(refill,c)
-            refillError=not (ok and verified)
+        else
+            if not remoteGod then
+                local ok,verified=pcall(refill,c,true)
+                refillError=not (ok and verified)
+            end
         end
     end
+    if states[5]=="1" then
+        if not active(c) or c:GetAddress()~=carryId or host(c)==remoteCarry then
+            if carryId then releaseCarry(carryId) end
+            carryId=nil
+            remoteCarry=false
+            states[5]="E"
+        else
+            local ok,err=pcall(carryPlayer,c)
+            if not ok then
+                print("[IMM] Unlimited Carry: "..tostring(err).."\n")
+                pcall(releaseCarry,carryId)
+                carryId=nil
+                remoteCarry=false
+                states[5]="E"
+            end
+        end
+    end
+    syncStamina()
     if not hosting then return end
     if not host(c) or not host(hosting) or c:GetAddress()~=hosting:GetAddress() then
         disableGuests()
+        syncStamina()
         states[6]="E"
         return
     end
     for id,guest in pairs(guests) do
         if host(guest) then
-            local ok,verified=pcall(refill,guest)
+            local ok,verified=pcall(refill,guest,true)
             if not ok or not verified then guestError=true end
         else
             release(id)
             guests[id]=nil
+        end
+    end
+    syncStamina()
+    for id,guest in pairs(guestCarry) do
+        if host(guest) then
+            local ok,err=pcall(carryPlayer,guest)
+            if not ok then guestError=true;print("[IMM] Guest Carry: "..tostring(err).."\n");guestCarry[id]=nil;pcall(releaseCarry,id) end
+        else
+            guestCarry[id]=nil
+            releaseCarry(id)
         end
     end
     for id,entry in pairs(guestQueue) do
@@ -530,7 +688,7 @@ local function maintain()
     end
 end
 LoopInGameThreadWithDelay(100,function()
-    if hosting or states[4]=="1" then
+    if hosting or states[4]=="1" or states[5]=="1" or staminaEnabled then
         guestError=false
         local ok,err=pcall(maintain)
         if not ok then refillError=true end
@@ -563,8 +721,13 @@ LoopInGameThreadWithDelay(750,function()
         local ok,err=pcall(batches)
         if not ok then batchError=true;print("[IMM] "..tostring(err).."\n") end
     end
+    local ok,role=pcall(function()
+        local c=localPlayer()
+        return host(c) and " host" or (active(c) and " client" or "")
+    end)
+    if not ok then role="" end
     local out=io.open(dir.."status.txt","w")
-    if out then out:write(session.." "..table.concat(states).." items7"..(remoteGod and " requested" or "")..(hosting and guestError and " guest_error" or "")..(refillError and " refill_error" or "")..(batchError and " batch_error" or ""));out:close() end
+    if out then out:write(session.." "..table.concat(states).." items8"..role..(remoteGod and " requested" or "")..(remoteCarry and " carry_requested" or "")..(hosting and guestError and " guest_error" or "")..(refillError and " refill_error" or "")..(batchError and " batch_error" or ""));out:close() end
     return false
 end)
 """

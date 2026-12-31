@@ -93,7 +93,7 @@ def install(content):
         if (mod/'Scripts/main.lua').is_file() and (mod/'enabled.txt').is_file():
             script_path=mod/'Scripts/main.lua'
             current=script_path.read_text(encoding='utf8')
-            if '-- IMM items v7' not in current:
+            if '-- IMM items v8' not in current:
                 folder=cheats.channel() if (mod/'user-channel.txt').is_file() else mod
                 directory=folder.as_posix()+'/'
                 template=current.replace(directory,'@DIR@')
@@ -103,7 +103,8 @@ def install(content):
                         'fc738420336cda90590d660352a182e5808a0c4f2c8fe23c8c461236e2504e28',
                         '9f7563be50344b191e2a4436714d3c8c57270d3e90fe61a2501fb52a317dc4ad',
                         '883bc30ea9e6ba10aeb89a82d0355f7ff93f01db66ef5d428c8b987c40d5171e',
-                        '9e79e558f36ed559b867773bcd7a1a88e3f22e1e64531642099a26aa887ab9af'):
+                        '9e79e558f36ed559b867773bcd7a1a88e3f22e1e64531642099a26aa887ab9af',
+                        'a8afc588f4035070a686278efe334f708b34a50c34314cc27457cd424eac2a36'):
                     raise ValueError('Custom companion detected. Back up and remove LouxavIMM before running Setup.')
                 with tempfile.TemporaryDirectory(dir=mod) as temp:
                     updated=Path(temp)/'main.lua'
@@ -111,7 +112,7 @@ def install(content):
                     with (mod/('main.lua.'+hashlib.sha256(template.encode()).hexdigest()[:12]+'.bak')).open('xb') as backup:
                         backup.write(script_path.read_bytes())
                     os.replace(updated,script_path)
-                return 'IMM companion updated. Restart Icarus for the Give Item placement fix.'
+                return 'IMM companion updated. Restart Icarus for Godmode and Unlimited Carry.'
             return 'The IMM companion is already installed. Restart Icarus if it is not connected.'
         raise ValueError('An incomplete LouxavIMM folder already exists. Check it before setup.')
     with tempfile.TemporaryDirectory() as temp:

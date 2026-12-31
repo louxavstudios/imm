@@ -45,11 +45,13 @@ Use only in trusted private games. Cheating may lead to bans where prohibited. B
 
 Switches reset on game restart. Reopen the crafting, Workshop or Biolab screen after changing costs. Requirements such as research prerequisites, missions and DLC still apply. Godmode tries to refill health, stamina, food, water and oxygen every 100 ms. **Partial** means a refill could not be verified.
 
-For co-op, both players should update the companion and restart Icarus. Once in a prospect, the local host can turn on **Allow guest cheats**. This allows every guest to request Godmode and items for their own character through visible game chat. Guests use the usual controls, which send commands such as `!imm god on`, `!imm god off` and `!imm give Uranium_Rod 1`. **Requested** means the command was sent. Check your stats before relying on it. Turning off guest access stops guest refills and leaves delivered items in place. Dedicated servers are unsupported.
+For co-op, both players should update the companion and restart Icarus. Once in a prospect, the local host can turn on **Allow cheats for server clients** in Cheat settings. This allows every guest to request Godmode, Unlimited Carry and items for their own character through visible game chat. Guests use the usual controls, which send commands such as `!imm god on`, `!imm god off` `!imm carry on`, `!imm carry off` and `!imm give Uranium_Rod 1`. **Requested** means the command was sent. Check your stats before relying on it. Turning off guest access stops guest Godmode and Unlimited Carry and leaves delivered items in place. Dedicated servers are unsupported.
 
  These controls are unverified in live gameplay. An **On** status confirms a data edit, not a guarantee against death, resource loss or item wear. Restart the game if a change fails.
 
 Click Update in Cheats if shown and restart Icarus. In a solo or host-approved prospect, use Give Item → Search Item, select a template and enter 1–999 in the row. Press Enter or click Give to confirm. Escape cancels. Check your inventory before retrying. Server rules and inventory space may limit delivery.
+
+Godmode zeroes stamina action costs while enabled and restores the original costs when disabled. Unlimited Carry overrides the selected player’s reported inventory weight without changing item counts or capacity; inventory slots still apply.
 
 ### Edit local balances
 

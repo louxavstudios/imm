@@ -282,7 +282,7 @@ def dispatch(request):
         if request.get('toggle')=='guests':
             current=cheats.control(content,{})
             if current.get('states',{}).get('guests')=='off' and not ask(
-                    'Allow every guest to request Godmode and items for themselves?\n\n'
+                    'Allow server clients to request Godmode, Unlimited Carry and items for themselves?\n\n'
                     'Use only in a trusted private game. Commands may appear in chat. '
                     'Items persist in saves. Cheating may lead to bans where prohibited.'):
                 return current
