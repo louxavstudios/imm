@@ -8,7 +8,7 @@ node tests/ui.js
 python build.py
 ```
 
-The app and installer icon use the [Icarus emblem](https://icarus.wiki.gg/images/Icarus_Emblem.png?3e0996). For an offline copy, place the source PNG at emblem.png before building. The build downloads the pinned EDK commit, SDK headers and runtime dependencies, then runs the EDK installer builder. Reserve sdk/ for the generated checkout. The installer is written to sdk/dist/IMM-Setup-0.0.31.exe.
+The app and installer icon use the [Icarus emblem](https://icarus.wiki.gg/images/Icarus_Emblem.png?3e0996). For an offline copy, place the source PNG at emblem.png before building. The build downloads the pinned EDK commit, SDK headers and runtime dependencies, then runs the EDK installer builder. Reserve sdk/ for the generated checkout. The installer is written to sdk/dist/IMM-Setup-0.0.32.exe.
 
 Readme uses EDK’s independent native modal window and a local Markdown renderer. The builder joins the modal thread on application exit.
 

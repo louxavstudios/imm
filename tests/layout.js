@@ -224,7 +224,7 @@ async function testLayout() {
       await page.click('#'+control);
     }
     assert.deepEqual(await page.evaluate(()=>window.reports),[
-      'Original IMM\nInstalled version 2.5.2','Original IMM 2.5.2 is up to date.','Louxav IMM 0.0.31 is up to date.'
+      'Original IMM\nInstalled version 2.5.2','Original IMM 2.5.2 is up to date.','Louxav IMM 0.0.32 is up to date.'
     ]);
     await page.setViewportSize({width:1200,height:700});
     await page.click('#game');
@@ -264,9 +264,29 @@ async function testLayout() {
       await page.waitForSelector('#item_menu button');
       assert.equal(await page.locator('#item_menu button').first().innerText(),key);
     }
-    await page.fill('#item_menu input','concrete');
-    await page.locator('#item_menu button').first().click();
+    const item_input=page.locator('#item_menu > input');
+    await item_input.fill('noresults');
+    await item_input.press('Enter');
+    assert(await item_input.evaluate(node=>node===document.activeElement));
+    await item_input.fill('');
+    await item_input.pressSequentially('ws');
+    assert.equal(await item_input.inputValue(),'ws');
+    await item_input.fill('uranium');
+    await item_input.press('Enter');
+    const focused=()=>page.locator('#item_menu .gift_row > button:focus').innerText();
+    assert.equal(await focused(),'Raw Uranium');
+    for(const key of ['ArrowDown','ArrowUp','s','w']){
+      await page.keyboard.press(key);
+      assert.equal(await focused(),['ArrowDown','s'].includes(key)?'Uranium Rod':'Raw Uranium');
+    }
+    await page.keyboard.press('ArrowUp');
+    assert(await item_input.evaluate(node=>node===document.activeElement));
+    await item_input.fill('concrete');
+    await item_input.press('Enter');
+    assert.equal(await focused(),'Concrete Wall');
+    await page.keyboard.press('Enter');
     const quantity=page.locator('#item_menu form input');
+    assert(await quantity.evaluate(node=>node===document.activeElement));
     await quantity.press('Escape');
     assert(!(await page.evaluate(()=>window.gift)));
     await page.locator('#item_menu button').first().click();

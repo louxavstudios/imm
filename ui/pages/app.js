@@ -697,6 +697,7 @@ function editQuantity(row,button,star,key,name){
   cancel.onclick=()=>{restore();button.focus();};
   form.onkeydown=event=>{
     event.stopPropagation();
+    if(event.key==='Enter'&&event.repeat)event.preventDefault();
     if(event.key==='Escape'){event.preventDefault();cancel.click();}
   };
   form.onfocusout=event=>{
@@ -761,6 +762,35 @@ function showItems(){
   item_results.scrollTop=0;
 }
 item_search.oninput=showItems;
+item_search.title='Enter to select the first result, then ↑/↓ or W/S to navigate';
+item_menu.addEventListener('keydown',event=>{
+  if(event.isComposing||event.ctrlKey||event.altKey||event.metaKey)return;
+  const key=event.key.toLowerCase();
+  if(event.target===item_search){
+    if(key==='/')event.stopPropagation();
+    if(key!=='enter')return;
+    event.preventDefault();
+    if(!event.repeat)item_results.querySelector('.gift_row > button:first-child')?.focus();
+    return;
+  }
+  if(!event.target.matches('.gift_row > button:first-child'))return;
+  if(key==='enter'){
+    // Native button activation opens the quantity editor.
+    if(event.repeat)event.preventDefault();
+    return;
+  }
+  const up=key==='arrowup'||key==='w';
+  if(!up&&key!=='arrowdown'&&key!=='s')return;
+  event.preventDefault();
+  const row=event.target.parentElement;
+  const next=up?row.previousElementSibling:row.nextElementSibling;
+  if(next){
+    next.firstElementChild.focus({preventScroll:true});
+    next.scrollIntoView({block:'nearest'});
+  }else if(up){
+    item_search.focus();
+  }
+});
 const toggle_items=item_button.onclick;
 item_button.onclick=safely(async()=>{
   toggle_items();
@@ -993,7 +1023,7 @@ async function checkMirror(manual) {
       }
       if (result.status==='error') throw Error(result.error);
       if (result.status==='current' || result.status==='deferred') {
-        if (manual && result.status==='current') await report('Louxav IMM 0.0.31 is up to date.');
+        if (manual && result.status==='current') await report('Louxav IMM 0.0.32 is up to date.');
         return;
       }
       await new Promise(resolve=>setTimeout(resolve,650));
