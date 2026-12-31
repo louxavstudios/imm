@@ -292,7 +292,7 @@ async function testLayout() {
       await page.click('#'+control);
     }
     assert.deepEqual(await page.evaluate(()=>window.reports),[
-      'Original IMM\nInstalled version 2.5.2','Original IMM 2.5.2 is up to date.','Louxav IMM 0.0.40 is up to date.'
+      'Original IMM\nInstalled version 2.5.2','Original IMM 2.5.2 is up to date.','Louxav IMM 0.0.41 is up to date.'
     ]);
     await page.setViewportSize({width:1200,height:700});
     await page.click('#game');
@@ -315,7 +315,8 @@ async function testLayout() {
     await page.evaluate(()=>window.loader_missing=false);
     await page.waitForSelector('#setup_loader:disabled');
     assert(await page.evaluate(()=>document.querySelector('#trainer').clientWidth>innerWidth*0.9));
-    assert.equal(await page.locator('#switches [role=switch]').count(),5);
+    assert.equal(await page.locator('#switches [role=switch]').count(),6);
+    assert(await page.getByRole('switch',{name:'Disable Storms'}).isVisible());
     assert.equal(await page.getByRole('switch',{name:'Unlimited Durability'}).count(),0);
     assert(await page.getByRole('switch',{name:'Unlimited Carry'}).isVisible());
     assert(!(await page.getByRole('switch',{name:'Allow cheats for server clients'}).isVisible()));

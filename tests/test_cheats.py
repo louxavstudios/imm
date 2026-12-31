@@ -32,21 +32,23 @@ class Companion(unittest.TestCase):
             (mod/'enabled.txt').touch()
             self.assertNotIn('@DIR@',(mod/'Scripts/main.lua').read_text(encoding='utf8'))
             status = channel/'status.txt'
-            status.write_text('42 000000 items8 host')
+            status.write_text('42 0000000 items9 host')
             self.assertEqual(check(toggle='build')['states']['build'],'pending')
             self.assertEqual(check(toggle='carry')['states']['carry'],'pending')
-            self.assertEqual((channel/'request.txt').read_text(),'42 100010')
-            status.write_text('42 1000E0 items8 host')
+            self.assertEqual((channel/'request.txt').read_text(),'42 1000100')
+            status.write_text('42 1000E00 items9 host')
             self.assertEqual(check()['states']['build'],'on')
             self.assertEqual(check()['states']['carry'],'error')
-            status.write_text('43 000000 items8 host')
+            status.write_text('43 0000000 items9 host')
             self.assertEqual(set(check()['states'].values()),{'off'})
             with self.assertRaises(ValueError):
                 check(toggle='unexpected')
-            status.write_text('43 000000 items8 client')
+            status.write_text('43 0000000 items9 client')
             self.assertFalse(check()['can_manage_guests'])
             with self.assertRaisesRegex(ValueError,'Only the host'):
                 check(toggle='guests')
+            with self.assertRaisesRegex(ValueError,'Only the host'):
+                check(toggle='storms')
             status.write_text('bad')
             self.assertFalse(check()['ready'])
 
@@ -103,10 +105,11 @@ class Companion(unittest.TestCase):
                 end
                 function FName(name) return name end
                 pawn={bCanBeDamaged=true,IsValid=function() return true end,GetAddress=function() return 1 end}
-                pawn.Inventory=makeInventory(10,250000)
+                pawn.InventoryComponent=makeInventory(10,250000)
                 other=makeInventory(20,987654)
+                function pawn:GetInventoryComponent() return self.InventoryComponent end
                 function pawn:GetCurrentInventoryWeight()
-                    return result("/Game/BP/Player/BP_IcarusPlayerCharacterSurvival.BP_IcarusPlayerCharacterSurvival_C:GetCurrentInventoryWeight",self,self.Inventory:GetTotalWeight())
+                    return result("/Game/BP/Player/BP_IcarusPlayerCharacterSurvival.BP_IcarusPlayerCharacterSurvival_C:GetCurrentInventoryWeight",self,self.InventoryComponent:GetTotalWeight())
                 end
                 function pawn:NotifyInventoryWeightChanged(weight)
                     local fn=hooks["/Script/Icarus.IcarusPlayerCharacterSurvival:NotifyInventoryWeightChanged"]
@@ -124,7 +127,12 @@ class Companion(unittest.TestCase):
                     assert(item.CustomProperties==nil and item.RuntimeTags==nil)
                     gifts=math.min(12,gifts+1)
                 end
+                weather={IsValid=pawn.IsValid,HasAuthority=function() return true end,CurrentWeather={1},stops=0}
+                function weather:ForceStopAllWeatherEvents() self.stops=self.stops+1;self.CurrentWeather={} end
                 function StaticFindObject(path)
+                    if path=="/Script/Icarus.Default__IcarusFunctionLibrary" then
+                        return {IsValid=pawn.IsValid,GetWeatherController=function(self,context) assert(context==pawn);return weather end}
+                    end
                     return {IsValid=pawn.IsValid,CreateItem=function(self,template,controller)
                         assert(template.ItemStaticData.RowName:ToString()=="Uranium_Rod")
                         return {ItemStaticData={RowName={ToString=function() return "Uranium_Rod" end}},
@@ -195,7 +203,7 @@ class Companion(unittest.TestCase):
             (folder/'give.txt').write_text(session+' aaa Invalid 1')
             tick()
             self.assertEqual((folder/'given.txt').read_text(),'aaa template')
-            for flags,count in [('111111',0),('000000',6)]:
+            for flags,count in [('1111111',0),('0000000',6)]:
                 (folder/'request.txt').write_text(session+' '+flags)
                 tick()
                 tick()
@@ -203,10 +211,14 @@ class Companion(unittest.TestCase):
                     self.assertEqual(lua.globals().refills[stat],100)
                 self.assertEqual(lua.eval('ore.Count'),3)
                 self.assertEqual(lua.eval('station.ProcessingItem.CraftCount'),0)
-                self.assertEqual(status.read_text(),session+' '+flags+' items8 host')
+                self.assertEqual(status.read_text(),session+' '+flags+' items9 host')
                 self.assertEqual(lua.eval('tables[2].item.Count'),count)
                 self.assertEqual(lua.eval('tables[5].row.BeginActionCost'),0 if count==0 else 5)
-                self.assertEqual(lua.eval('pawn.Inventory.weight'),250000)
+                self.assertEqual(lua.eval('pawn.InventoryComponent.weight'),250000)
+                if count==0:
+                    lua.execute('assert(weather.stops==1);weather.CurrentWeather={2};maintain();maintain();assert(weather.stops==2)')
+                else:
+                    lua.execute('weather.CurrentWeather={3};maintain();assert(weather.stops==2)')
                 self.assertEqual(lua.eval('pawn:GetCurrentInventoryWeight()'),0 if count==0 else 250000)
                 self.assertEqual(lua.eval('pawn.displayWeight'),0 if count==0 else 250000)
                 self.assertEqual(lua.eval('other:GetTotalWeight()'),987654)
@@ -214,7 +226,7 @@ class Companion(unittest.TestCase):
                     lua.execute('refills.Stamina=77;maintain();assert(refills.Stamina==77);refills.Stamina=100')
                     lua.execute('pawn:NotifyInventoryWeightChanged(9999999);assert(pawn.displayWeight==0)')
                     lua.execute("""
-                        guestPawn=setmetatable({bCanBeDamaged=true,Inventory=makeInventory(30,400000),GetAddress=function() return 4 end,BackpackInventory={
+                        guestPawn=setmetatable({bCanBeDamaged=true,GetInventoryComponent=function() return nil end,InventoryComponent=makeInventory(30,400000),GetAddress=function() return 4 end,BackpackInventory={
                             IsValid=pawn.IsValid,FindItemCountByType=function() return received end,
                             AutomaticallyPlaceItem=function() received=received+1 end
                         }},{__index=pawn})
@@ -230,7 +242,7 @@ class Companion(unittest.TestCase):
                         maintain()
                         assert(not guestPawn.bCanBeDamaged and received==2 and gifts==12)
                         assert(guestPawn:GetCurrentInventoryWeight()==0 and guestPawn.displayWeight==0)
-                        assert(guestPawn.Inventory.weight==400000)
+                        assert(guestPawn.InventoryComponent.weight==400000)
                     """)
             lua.execute("""
                 request("!imm give Uranium_Rod 1")
@@ -243,7 +255,11 @@ class Companion(unittest.TestCase):
                         ServerSendChatMessage=function(self,line) sent=line end}
                 end
             """)
-            (folder/'request.txt').write_text(session+' 000100')
+            (folder/'request.txt').write_text(session+' 0000001')
+            tick()
+            self.assertIn('000000E',status.read_text())
+            self.assertEqual(lua.eval('weather.stops'),2)
+            (folder/'request.txt').write_text(session+' 0001000')
             tick()
             self.assertEqual(lua.globals().sent,'!imm god on')
             self.assertIn('requested',status.read_text())
