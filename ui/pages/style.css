@@ -148,8 +148,8 @@ img.placeholder{object-fit:cover}
 #layers button[aria-pressed=true],#map_grid[aria-pressed=true]{background:#34312a;color:#ffe499}
 #layers button:hover{background:#383838}
 #layers small{margin-left:auto;font-variant-numeric:tabular-nums}
-#layers svg{width:16px;height:16px}
-#layers button[aria-pressed=false] svg{opacity:.45}
+#layers svg{width:18px;height:18px}
+
 #viewport{flex:1;min-width:0;position:relative;overflow:hidden;background:radial-gradient(#1d2122,#0d0e0f)}
 #world_map{display:block;width:100%;height:100%;touch-action:none;cursor:grab}
 #world_map:active{cursor:grabbing}

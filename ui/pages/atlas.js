@@ -30,20 +30,20 @@ function createAtlas(find,request) {
   const terrain=find('#terrain'), surface=find('#map_surface'), canvas=find('#world_map');
   const ctx=canvas.getContext('2d'), layers=find('#layers'), status=find('#map_status');
   const types={
-    cave:['Cave entrances','#885526','M1 17L4 9L8 6L10 2L13 7L15 6L19 17H13L12 12L10 10L8 12L7 17Z'],
+    cave:['Cave entrances','#81532e','M1 17L4 9L7 7L10 2L13 7L15 6L19 17H13Q13 11 10 10Q7 11 7 17Z'],
     eden:['Eden Station','#61d6bc','M2 9L10 2L18 9H16V17H12V11H8V17H4V9Z'],
-    boss:['Bosses','#ad2343','M3 10A7 7 0 1 1 17 10L14 14V17H6V14ZM6 9H9V12H6ZM11 9H14V12H11Z'],
-    den:['Great Hunt dens','#e94861','M10 1L13 7L19 8L14 12L16 18L10 15L4 18L6 12L1 8L7 7Z'],
-    zone:['Drop zones','#2586ca','M2 10A8 8 0 0 1 18 10L11 17H9ZM5 10L10 15L15 10Z'],
-    drop:['Landing sites','#3a414c','M3 3H6V9H14V3H17V17H14V12H6V17H3Z'],
-    respawn:['Respawn locations','#33434b','M8 2H12V8H18V12H12V18H8V12H2V8H8Z'],
-    exotic:['Exotic deposits','#913bd3','M9 1L16 5L12 10L4 6ZM3 7L10 12L9 19L3 14ZM12 12L17 6L16 14L11 19Z'],
-    ore:['Deep mining','#566574','M5 5H15V15H5Z'],
+    boss:['Bosses','#a22043','M3 11V9A7 7 0 1 1 17 9V11Q17 13 14 13V17H12V15H11V17H9V15H8V17H6V13Q3 13 3 11ZM5 9H9V12H5ZM11 9H15V12H11Z'],
+    den:['Great Hunt dens','#bf2926','M10 2L12 8H18L13 11L15 17L10 13L5 17L7 11L2 8H8Z'],
+    zone:['Drop zones','#2477b9','M6 13V7Q6 3 10 1Q14 3 14 7V13L17 18L13 16L12 14H8L7 16L3 18ZM9 5V7H11V5Z'],
+    drop:['Landing sites','#435369','M6 13V7Q6 3 10 1Q14 3 14 7V13L17 18L13 16L12 14H8L7 16L3 18ZM9 5V7H11V5Z','#b9bec2'],
+    respawn:['Respawn locations','#35424a','M5 7H15L10 15Z','#b9bec2'],
+    exotic:['Exotic deposits','#903fc8','M10 1L17 7L12 13L3 7ZM3 8.5L11 14L10 19L5 15ZM13 14L17 9L16 15L11.5 19Z'],
+    ore:['Deep mining','#606873','M4 4H16V16H4Z'],
     uranium:['Uranium','#a0d158','M10 1L18 6V14L10 19L2 14V6ZM10 6L6 10L10 14L14 10Z'],
-    oil:['Oil wells','#404346','M10 1Q-3 17 10 18Q23 17 10 1Z'],
-    geyser:['Enzyme geysers','#bb5a0a','M7 18L9 8L2 5L4 2L10 7L16 2L18 5L11 8L13 18Z'],
-    crevasse:['Crevasses','#8c3c20','M2 3L8 10L11 6L18 3L10 18Z'],
-    mission:['Missions','#7436a4','M4 2H17L14 6L17 11H6V18H4Z']
+    oil:['Oil wells','#3e4143','M10 6Q1 17 10 17Q19 17 10 6ZM3 7H5V10H3ZM5 3H7V5H5ZM10 2H12V4H10ZM14 5H16V7H14ZM16 9H18V11H16Z'],
+    geyser:['Enzyme geysers','#b35b06','M4 10A6 6 0 1 0 16 10A6 6 0 1 0 4 10Z'],
+    crevasse:['Crevasses','#73351d','M5 7H15L10 15Z','#c3bcb6'],
+    mission:['Missions','#8040a3','M5 2H7V3H16L13 7L16 11H7V18H5Z']
   };
   const shapes=Object.fromEntries(Object.entries(types).map(([key,v])=>[key,new Path2D(v[2])]));
   const pin=new Path2D('M0 0C-3 -6 -15 -15 -15 -25A15 15 0 1 1 15 -25C15 -15 3 -6 0 0Z');
@@ -91,19 +91,19 @@ function createAtlas(find,request) {
       ctx.lineWidth=(picked===point?2:1)/scale;
       ctx.strokeStyle=picked===point?'white':'#19120ebb';ctx.stroke(pin);
       ctx.translate(-10,-35);
-      ctx.fillStyle='white';ctx.fill(shapes[key],'evenodd');ctx.restore();
+      ctx.fillStyle=types[key][3]||'white';ctx.fill(shapes[key],'evenodd');ctx.restore();
     }
     find('#map_fit').textContent=Math.round(zoom*100)+'%';
   }
   function buttons(){
     layers.replaceChildren();
-    for(const [key,[label,color,path]] of Object.entries(types)){
+    for(const [key,[label,color,path,ink='white']] of Object.entries(types)){
       const total=points.filter(p=>p[0]===key).length;
       if(!total)continue;
       const button=document.createElement('button');
       button.setAttribute('aria-pressed',String(enabled.has(key)));
       button.title='Show or hide '+label.toLowerCase();
-      button.innerHTML='<svg viewBox="0 0 20 20" style="color:'+color+'"><path fill-rule="evenodd" d="'+path+'"/></svg><span>'+label+'</span><small>'+total+'</small>';
+      button.innerHTML='<svg viewBox="0 0 28 28"><circle cx="14" cy="14" r="14" fill="'+color+'"/><path transform="translate(4 4)" fill="'+ink+'" fill-rule="evenodd" d="'+path+'"/></svg><span>'+label+'</span><small>'+total+'</small>';
       button.onclick=()=>{
         if(enabled.has(key))enabled.delete(key);else enabled.add(key);
         button.setAttribute('aria-pressed',String(enabled.has(key)));

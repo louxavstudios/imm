@@ -1024,7 +1024,7 @@ async function checkMirror(manual) {
       }
       if (result.status==='error') throw Error(result.error);
       if (result.status==='current' || result.status==='deferred') {
-        if (manual && result.status==='current') await report('Louxav IMM 0.0.34 is up to date.');
+        if (manual && result.status==='current') await report('Louxav IMM 0.0.35 is up to date.');
         return;
       }
       await new Promise(resolve=>setTimeout(resolve,650));
