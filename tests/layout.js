@@ -18,6 +18,12 @@ async function testLayout() {
       other.files={mapValue:{fields:{exmodz:{stringValue:'https://github.com/a/b'}}}};
       const library={extracted:{mods:[mod]},database:{documents:[{fields},{fields:other}]},details:{mining:{localReadme:true}},packages:[],warnings:[],history:''};
       const config={mods:[{name:'Better mining',author:'Example',version:'1.0'},{name:'Missing mod',author:'B'}],options:[]};
+      window.sound_events=[];
+      window.Audio=class {
+        constructor(url){this.url=url;}
+        play(){window.sound_events.push(this.url);return Promise.resolve();}
+        pause(){}
+      };
       window.maps=[];
       window.tile=btoa(String.fromCharCode(0,248,0,0,0,0,0,0).repeat(16384));
       window.game_status='idle';
@@ -38,6 +44,10 @@ async function testLayout() {
         if(req.action==='item_favourite'){window.pins=req.on?[req.id]:[];return {result:true};}
         if(req.action==='items') return {result:{favourites:window.pins||[],items:{Concrete_Wall:'Concrete Wall',Wood:'Wood',Uranium_Raw:'Raw Uranium',Uranium_Rod:'Uranium Rod'}}};
         if(req.action==='give_item'){window.gift=req.item;window.amount=req.amount;return {result:{complete:true,message:'Added '+req.amount+' × Concrete Wall to your backpack.'}};}
+        if(req.action==='sounds'){
+          if(typeof req.muted==='boolean')window.muted=req.muted;
+          return {result:!!window.muted};
+        }
         if(req.action==='graphics'){
           if(req.operation!=='preview'){window.applied=req.operation==='apply';return {result:'Saved'};}
           return {result:{specs:{gpu:'RTX 4060',cpu:'Ryzen',ram:16,vram:8192,width:1920,height:1080,hz:60},changes:window.applied?[]:['Effects Medium to Low'],cap:60,backup:!!window.applied,running:false}};
@@ -79,8 +89,12 @@ async function testLayout() {
     await page.waitForSelector('.item');
     assert.equal(await page.locator('nav button').count(),5);
     const cheats_tab=page.locator('[data-tab="cheats"]');
-    assert(await cheats_tab.isDisabled());
-    assert.equal(await cheats_tab.getAttribute('title'),'Launch Icarus to use');
+    assert(await cheats_tab.isEnabled());
+    await cheats_tab.click();
+    assert(await page.isVisible('#trainer'));
+    assert.equal(await page.locator('#switches button:enabled').count(),0);
+    assert(await page.isDisabled('#setup_loader'));
+    assert(await page.evaluate(()=>window.sound_events.some(url=>url.endsWith('100026.mp3'))&&window.sound_events.some(url=>url.endsWith('100027.mp3'))));
     await page.click('[data-tab="map"]');
     assert(await page.isVisible('#map_surface'));
     await page.waitForSelector('#layers button');
@@ -191,7 +205,7 @@ async function testLayout() {
       await hover_row.evaluate(async row=>Promise.all(row.getAnimations().map(animation=>animation.finished)));
       assert(await hover_row.evaluate(row=>{
         const background=el=>getComputedStyle(el).backgroundColor;
-        return background(row)!=='rgba(0, 0, 0, 0)' &&
+        return getComputedStyle(row,'::before').backgroundColor!=='rgba(0, 0, 0, 0)' &&
           [...row.children].every(el=>background(el)==='rgba(0, 0, 0, 0)');
       }), 'Hover background must cover both the mod and its star');
     }
@@ -224,9 +238,16 @@ async function testLayout() {
       [...document.querySelectorAll('nav button')].every(el=>getComputedStyle(el).borderTopWidth==='0px')));
     await page.click('#help + #settings');
     await page.waitForSelector('#auto_graphics:enabled');
-    assert((await page.innerText('#hardware')).includes('RTX 4060'));
+    assert.equal(await page.locator('#game_settings .setting_row').count(),2);
+    assert((await page.getAttribute('#graphics_label + small','id'))==='graphics_status');
+    await page.click('#mute_sounds');
+    await page.waitForFunction(()=>window.muted);
+    await page.evaluate(()=>window.sound_events=[]);
     await page.click('#auto_graphics');
     await page.waitForSelector('#restore_graphics:enabled');
+    assert.equal(await page.evaluate(()=>window.sound_events.length),0);
+    await page.click('#mute_sounds');
+    await page.waitForFunction(()=>!window.muted);
     await page.click('#restore_graphics');
     await page.waitForSelector('#auto_graphics:enabled');
     await page.keyboard.press('Escape');
@@ -237,7 +258,7 @@ async function testLayout() {
       await page.click('#'+control);
     }
     assert.deepEqual(await page.evaluate(()=>window.reports),[
-      'Original IMM\nInstalled version 2.5.2','Original IMM 2.5.2 is up to date.','Louxav IMM 0.0.37 is up to date.'
+      'Original IMM\nInstalled version 2.5.2','Original IMM 2.5.2 is up to date.','Louxav IMM 0.0.38 is up to date.'
     ]);
     await page.setViewportSize({width:1200,height:700});
     await page.click('#game');
@@ -347,11 +368,12 @@ async function testLayout() {
     assert.equal(await page.locator('.queued').count(),1);
     assert(!(await page.evaluate(()=>window.saved_wallet)));
     await page.getByRole('switch',{name:'Free Build'}).click();
-    await page.waitForSelector('[role=switch][aria-checked=true]');
+    await page.waitForSelector('#switches [role=switch][aria-checked=true]');
     await page.click('#game');
     await page.waitForSelector('#game[data-state=idle]');
-    assert(await cheats_tab.isDisabled());
-    assert(!(await page.isVisible('#trainer')));
+    assert(await cheats_tab.isEnabled());
+    assert(await page.isVisible('#trainer'));
+    assert.equal(await page.locator('#switches button:enabled').count(),0);
     await page.waitForFunction(()=>window.saved_wallet);
     assert.deepEqual(await page.evaluate(()=>window.saved_wallet.changes),{Credits:240});
     assert.deepEqual(errors,[]);

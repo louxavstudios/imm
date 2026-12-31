@@ -229,12 +229,23 @@ img.placeholder{object-fit:cover}
 #cheat_settings_status{border-top:1px solid #383838;padding:12px 18px;color:#aaa;font-size:12px;line-height:1.4}
 @media(max-width:650px){#trainer .tool_head{gap:6px;padding:10px}#trainer .tool_head>span{display:none}}
 
-.graphics_body{padding:18px;line-height:1.5}
-#hardware,#graphics_changes{white-space:pre-line;color:#bbb;font-size:13px;margin-top:8px}
-#graphics_summary{margin:16px 0 8px}
-#graphics_details summary{cursor:pointer;color:#f4c653;font-size:13px}
-#graphics_changes{max-height:26vh;overflow:auto;background:#191919;padding:10px;border-radius:7px;overflow-wrap:anywhere}
-#graphics_status{font-size:13px;color:#ccc;margin-top:14px}
-.graphics_actions{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin-top:18px}
+#game_settings{width:min(470px,calc(100vw - 32px))}
+.setting_row{display:flex;align-items:center;gap:8px;padding:15px 18px}
+.setting_row+.setting_row{border-top:1px solid #383838}
+.setting_row>:first-child{margin-right:auto;min-width:0}
+.setting_row button{font-size:13px;white-space:nowrap}
+#graphics_status{display:block;color:#aaa;margin-top:4px;font-size:12px}
+#mute_sounds{min-width:64px;background:#333;border-radius:22px}
+#mute_sounds[aria-checked=true]{background:#f4c653;color:#161616}
+@media(max-width:440px){.setting_row{flex-wrap:wrap}.setting_row>div{width:100%}}
 #settings svg,#close_settings svg{height:19px;width:19px;fill:currentColor;fill-rule:evenodd}
 @media(max-width:720px){#titlebar nav button{padding:0 6px}#titlebar label{width:14vw}}
+
+.sliding_hover{position:relative;isolation:isolate}
+.sliding_hover::before{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;background:#ffffff12;z-index:-1;animation:row_slide 155ms cubic-bezier(.2,.75,.25,1)}
+@keyframes row_slide{from{transform:translateY(var(--slide-y))}to{transform:translateY(0)}}
+@media(prefers-reduced-motion:reduce){.sliding_hover::before{animation:none}}
+#items .sliding_hover:not(:has([aria-pressed=true])):not([aria-pressed=true]),
+#menu .sliding_hover,#zip_menu .sliding_hover,#filters .sliding_hover,.wallet_menu .sliding_hover,
+#layers .sliding_hover[aria-pressed=false]{background:transparent;transition:color .14s}
+#items .catalog_row.sliding_hover>.item,#items .catalog_row.sliding_hover>.star{background:transparent}

@@ -11,7 +11,7 @@ from modal import compile_readme, patch_edk
 ROOT = Path(__file__).resolve().parent
 SDK = ROOT / 'sdk'
 REV = 'c0b09d61cab179feecb1cb166ed3cccb740d5ad0'
-NAME = 'IMM-Setup-0.0.37'
+NAME = 'IMM-Setup-0.0.38'
 subprocess.run(['pwsh', '-NoProfile', '-File', str(ROOT / 'artwork.ps1')], check=True)
 subprocess.run(['pwsh', '-NoProfile', '-File', str(ROOT / 'icon.ps1')], check=True)
 if not SDK.exists():
@@ -35,6 +35,26 @@ for folder in ('ui', 'server', 'private', 'public'):
 
 # Inline Ecxo's module for WebView2 file origins without changing its source.
 pages = SDK / 'ui/pages'
+# Bundle the two launcher sounds so the packaged UI can play them offline.
+import base64
+import urllib.request
+sounds=pages/'sounds.js'
+script=sounds.read_text(encoding='utf8')
+sources=[]
+for number in (100026,100027):
+    url=f'https://api.louxav.com/cdn/louxav/bucket/assets/{number}.mp3'
+    try:
+        with urllib.request.urlopen(url,timeout=15) as response:
+            audio=response.read(2000001)
+        if not 32<len(audio)<=2000000 or not (audio.startswith(b'ID3') or audio[0]==255):
+            raise ValueError('Invalid audio')
+        sources.append('data:audio/mpeg;base64,'+base64.b64encode(audio).decode('ascii'))
+        print('Bundled sound',number,len(audio))
+    except (OSError,ValueError) as error:
+        print('Using online sound',number,str(error))
+        sources.append(url)
+script=script.replace("['100026','100027'].map(id=>",repr(sources)+".map(url=>").replace("new Audio('https://api.louxav.com/cdn/louxav/bucket/assets/'+id+'.mp3')","new Audio(url)")
+sounds.write_text(script,encoding='utf8')
 index = pages / 'index.html'
 entry = index.read_text(encoding='utf8')
 module = (pages / 'Notification.js').read_text(encoding='utf8')
@@ -56,10 +76,12 @@ header.write_text(extend_webview(engine),encoding='utf8')
 main.write_text(source, encoding='utf8')
 reader = SDK / 'ui/modals/readme.html'
 reader.write_text(compile_readme(reader.read_text(encoding='utf8'),
-                                 (ROOT / 'ui/pages/readme.js').read_text(encoding='utf8')), encoding='utf8')
+                                 script+'\n'+(ROOT / 'ui/pages/readme.js').read_text(encoding='utf8')), encoding='utf8')
 if 'IMM_DESKTOP_STARTUP' not in source:
     source = source.replace('int main() {', r'''int main() {
     // IMM_DESKTOP_STARTUP
+    if (!_wgetenv(L"WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS"))
+        SetEnvironmentVariableW(L"WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS", L"--autoplay-policy=no-user-gesture-required");
     wchar_t imagePath[32768] = {};
     if (GetModuleFileNameW(nullptr, imagePath, 32768)) {
         std::wstring image(imagePath);
@@ -94,7 +116,7 @@ enable_relaunch(dist / 'installer.iss')
 subprocess.run([build.find_inno_setup(), str(dist / 'installer.iss')], check=True)
 assert (dist / (NAME + '.exe')).read_bytes()[:2] == b'MZ'
 with zipfile.ZipFile(dist / 'Standalone/app.pak') as pak:
-    for name in ('server/__init__.py', 'server/api.py', 'server/updater.py', 'server/library.py', 'server/setup_imm.py', 'server/game.py', 'server/graphics.py', 'server/atlas.py', 'server/balances.py', 'server/cheats.py', 'server/loader.py', 'server/official_hashes.py', 'server/readme.py', 'server/modfiles.py', 'ui/pages/missing.jpg', 'ui/pages/index.html',
+    for name in ('server/__init__.py', 'server/api.py', 'server/updater.py', 'server/library.py', 'server/setup_imm.py', 'server/game.py', 'server/graphics.py', 'server/atlas.py', 'server/balances.py', 'server/cheats.py', 'server/loader.py', 'server/official_hashes.py', 'server/readme.py', 'server/modfiles.py', 'ui/pages/missing.jpg', 'ui/pages/sounds.js', 'ui/pages/index.html',
                  'ui/modals/readme.html', 'ui/modals/properties.config', 'ui/pages/icons.js', 'ui/pages/material-license.txt', 'ui/pages/readme.js', 'ui/pages/model.js', 'ui/pages/atlas.js', 'ui/pages/Notification.js', 'ui/pages/app.js', 'ui/pages/style.css'):
         assert pak.read(name), name
     assert b'invokeBridge' in pak.read('ui/pages/app.js')

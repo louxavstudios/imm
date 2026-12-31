@@ -215,6 +215,14 @@ def dispatch(request):
         return {'done':modfiles.status('setup'),'message':setup_imm.progress}
     if action == 'can_open_manager':
         return bool(ctypes.windll.shell32.IsUserAnAdmin())
+    if action == 'sounds':
+        info=preferences()
+        if 'muted' in request:
+            if type(request['muted']) is not bool:
+                raise ValueError('Invalid sound preference.')
+            info['muted']=request['muted']
+            save_preferences(info)
+        return info.get('muted') is True
     if action == 'graphics':
         from server import graphics
         return graphics.dispatch(request.get('operation','preview'))

@@ -5,7 +5,7 @@
 <link rel="stylesheet" href="style.css"><script defer src="icons.js"></script><script defer src="model.js"></script><script defer src="atlas.js"></script><script type="module">
 import { Notification } from "./Notification.js";
 window.EcxoNotification = Notification;
-</script><script defer src="app.js"></script>
+</script><script defer src="sounds.js"></script><script defer src="app.js"></script>
 </head><body>
 <div id="titlebar">
 <nav aria-label="Manager views"></nav>
@@ -22,7 +22,7 @@ window.EcxoNotification = Notification;
 <button id="close" data-icon="close" title="Close" aria-label="Close"></button>
 </div></div>
 <div id="menu" hidden>
-<strong>Louxav IMM · 0.0.37</strong>
+<strong>Louxav IMM · 0.0.38</strong>
 <button id="mirror" data-icon="update" title="Check for app updates">Check for app updates</button>
 <a id="releases" data-icon="external" href="https://github.com/louxavstudios/imm/releases/latest" target="_blank" rel="noopener noreferrer" title="View releases">View releases</a>
 <hr><strong>Original IMM</strong>
@@ -78,14 +78,10 @@ window.EcxoNotification = Notification;
 
 <dialog id="game_settings" aria-labelledby="settings_title">
   <div class="cheat_settings_header"><h2 id="settings_title">Settings</h2><button id="close_settings" data-icon="close" aria-label="Close settings" title="Close settings"></button></div>
-  <div class="graphics_body">
-    <strong>Icarus graphics</strong>
-    <div id="hardware"></div>
-    <div id="graphics_summary"></div>
-    <details id="graphics_details"><summary>Proposed changes</summary><div id="graphics_changes"></div></details>
-    <div id="graphics_status" role="status"></div>
-    <div class="graphics_actions"><button id="restore_graphics" hidden>Restore previous settings</button><button class="primary" id="auto_graphics" disabled title="Set optimal graphics settings for best quality and performance, according to your system specs">Auto set settings</button></div>
-  </div>
+  <div class="setting_row"><div><strong id="graphics_label">Icarus graphics</strong><small id="graphics_status" role="status"></small></div>
+    <button id="restore_graphics" hidden title="Restore previous graphics settings" aria-label="Restore previous graphics settings">Restore</button>
+    <button class="primary" id="auto_graphics" disabled title="Set optimal graphics settings for best quality and performance, according to your system specs">Auto set settings</button></div>
+  <div class="setting_row"><strong>Disable all sounds</strong><button id="mute_sounds" role="switch" aria-label="Disable all sounds" aria-checked="false" disabled>Off</button></div>
 </dialog>
 <dialog id="cheat_settings" aria-labelledby="cheat_settings_title">
   <div class="cheat_settings_header"><h2 id="cheat_settings_title">Cheat settings</h2><button id="close_cheat_settings" data-icon="close" aria-label="Close settings" title="Close settings"></button></div>

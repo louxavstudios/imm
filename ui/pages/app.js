@@ -235,7 +235,7 @@ function render() {
   find('#trainer').hidden=active!=='cheats';
   if(active!=='cheats'&&cheat_settings.open)cheat_settings.close();
   if (active==='map') {layoutMap();return;}
-  if (active==='cheats') {syncCheats();if(!wallet_loaded)loadWallet();return;}
+  if (active==='cheats') {syncCheats();if(!wallet_loaded&&!saving)loadWallet();return;}
   if (!data) return;
   const term=search.value.toLowerCase().trim();
   let items=displayedItems().filter(item=>[item.name,item.author,item.description].join(' ').toLowerCase().includes(term));
@@ -521,6 +521,7 @@ const currencies={
 };
 function updateWallet(){
   const count=Object.keys(changes).length;
+  for(const trigger of document.querySelectorAll('.wallet_trigger'))trigger.disabled=game_state!=='running'||saving;
   account.disabled=!!count||saving;
   find('#wallet_bar').hidden=!count;
   find('#wallet_clear').hidden=!count;
@@ -594,7 +595,7 @@ async function loadWallet(id=''){
       }
     }
     for(const [key,entry] of Object.entries(balances)){
-      entry.value=result.values[key];entry.button.disabled=false;
+      entry.value=result.values[key];entry.button.disabled=game_state!=='running';
     }
     updateWallet();
   }catch(error){find("#wallet_bar").hidden=false;account.disabled=!profiles_menu.childElementCount;wallet_status.textContent=error.message;wallet_loaded=false;}
@@ -608,7 +609,7 @@ async function saveWallet(){
     for(const k in changes)delete changes[k];
     await report(message);
   }catch(error){await report(error.message,true);}
-  finally{saving=false;wallet_loaded=false;}
+  finally{saving=false;wallet_loaded=false;if(active==="cheats")loadWallet();}
 }
 
 const options_game={
@@ -634,11 +635,8 @@ async function loadGraphics(operation='preview'){
     const message=operation==='preview'?'':await request('graphics',{operation});
     const result=await request('graphics',{operation:'preview'});
     const {gpu,cpu,ram,vram,width,height,hz}=result.specs;
-    find('#hardware').textContent=[gpu+' · '+(vram/1024).toFixed(1)+' GB VRAM',cpu+' · '+ram+' GB usable RAM',width+' × '+height+(hz?' · '+hz+' Hz':'')].join('\n');
-    find('#graphics_summary').textContent='Target '+result.cap+' FPS with lighter storm effects and shadows.';
-    find('#graphics_changes').textContent=result.changes.join('\n');
-    find('#graphics_details').hidden=!result.changes.length;
-    graphics_status.textContent=message||(result.running?'Exit Icarus and reopen Settings to apply changes.':result.changes.length?'Applying saves a backup of your current settings.':'Recommended settings are already active.');
+    find('#graphics_label').parentElement.title=[gpu+' · '+(vram/1024).toFixed(1)+' GB VRAM',cpu+' · '+ram+' GB usable RAM',width+' × '+height+(hz?' · '+hz+' Hz':''),...result.changes].join('\n');
+    graphics_status.textContent=message||(result.running?'Close Icarus to apply.':result.changes.length?width+' × '+height+' · '+result.cap+' FPS target':'Up to date');
     auto_graphics.disabled=result.running||!result.changes.length;
     restore_graphics.hidden=!result.backup;
     restore_graphics.disabled=result.running;
@@ -648,7 +646,7 @@ async function loadGraphics(operation='preview'){
 find('#settings').onclick=()=>{
   toggleMenu(false);
   closeWalletMenu();
-  find('#graphics_details').open=false;
+
   game_settings.showModal();
   loadGraphics();
 };
@@ -676,13 +674,28 @@ cheat_settings.addEventListener('click',event=>{
 });
 cheat_settings.addEventListener('close',()=>cheat_settings_button.focus());
 let checking_cheats=false, installing_loader=false;
+function disableCheats(){
+  if(open_wallet&&open_wallet.trigger!==account)closeWalletMenu();
+  item_button.disabled=setup_loader.disabled=true;
+  setup_loader.textContent='Setup';
+  setup_loader.title='Launch Icarus to use';
+  for(const control of Object.values(switches)){
+    control.disabled=true;
+    control.textContent='Off';
+    control.setAttribute('aria-checked','false');
+  }
+  for(const button of document.querySelectorAll('.wallet_trigger,.balance'))button.disabled=true;
+  find('#session').textContent=find('#cheat_settings_status').textContent='Launch Icarus to enable cheats.';
+}
 async function syncCheats(change={}) {
+  if(game_state!=='running')return;
   if (active!=='cheats'||checking_cheats||installing_loader) return;
   checking_cheats=true;
   const status=find('#session');
   let ready=false, can_manage_guests=false;
   try {
     const result=await request('cheats',change);
+    if(game_state!=='running')return;
     ready=result.ready;
     can_manage_guests=result.can_manage_guests!==false;
     item_button.disabled=!ready||giving;
@@ -698,6 +711,8 @@ async function syncCheats(change={}) {
   } catch(error) {status.textContent=error.message;find('#cheat_settings_status').textContent=error.message;}
   finally {
     checking_cheats=false;
+    if(game_state!=='running'){disableCheats();return;}
+    for(const button of document.querySelectorAll('.wallet_trigger,.balance'))button.disabled=!wallet_loaded||saving;
     for (const [key,control] of Object.entries(switches)) control.disabled=!ready||control.textContent==='Pending'||(key==='guests'&&!can_manage_guests);
   }
 }
@@ -888,6 +903,7 @@ setup_loader.onclick=safely(async()=>{
     }
   } finally {
     installing_loader=false;
+    if(game_state!=='running'){disableCheats();return;}
     showSetupState(false);
     await syncCheats();
   }
@@ -896,8 +912,8 @@ setInterval(()=>syncCheats(),1200);
 for (const [key,label] of Object.entries(tabs)) {
   const tab=element('button','',find('nav'));
   tab.dataset.tab=key;
-  tab.disabled=key==='cheats';
-  tab.title={catalog:'Discover mods and manage favourites',installed:'Manage packages in the game mods folder',map:'Explore Icarus maps and points of interest',cheats:'Launch Icarus to use',local:'Manage saved mods and share your library'}[key];
+
+  tab.title={catalog:'Discover mods and manage favourites',installed:'Manage packages in the game mods folder',map:'Explore Icarus maps and points of interest',cheats:'Manage gameplay cheats',local:'Manage saved mods and share your library'}[key];
   tab.append(icon(key==='installed'?'files':key));
   element('span',label,tab);
   tab.setAttribute('aria-label',label);
@@ -963,10 +979,11 @@ function gameState(state) {
     saveWallet();
   }
   game_state=state;
-  const cheats_tab=find('[data-tab="cheats"]');
-  cheats_tab.disabled=state!=='running';
-  cheats_tab.title=cheats_tab.disabled?'Launch Icarus to use':'Manage gameplay cheats';
-  if (cheats_tab.disabled && active==='cheats') {active='catalog';render();}
+  if(state!=='running')disableCheats();
+  else if(active==='cheats'){
+    if(!wallet_loaded&&!saving)loadWallet();
+    syncCheats();
+  }
   game_button.disabled=game_pending||state==='starting'||state==='stopping';
   game_button.setAttribute('aria-label',labels[state]);
   game_button.title=state==='running'?'Ask Icarus to close':state==='idle'?'Launch Icarus through Steam':labels[state];
@@ -1084,7 +1101,7 @@ async function checkMirror(manual) {
       }
       if (result.status==='error') throw Error(result.error);
       if (result.status==='current' || result.status==='deferred') {
-        if (manual && result.status==='current') await report('Louxav IMM 0.0.37 is up to date.');
+        if (manual && result.status==='current') await report('Louxav IMM 0.0.38 is up to date.');
         return;
       }
       await new Promise(resolve=>setTimeout(resolve,650));
@@ -1099,3 +1116,35 @@ async function checkMirror(manual) {
 }
 find('#mirror').onclick=safely(()=>checkMirror(true));
 checkMirror(false);
+
+ // Animate the background only, keeping labels and hit targets stationary.
+(() => {
+  const groups='#items,#menu,#zip_menu,#filters,.wallet_menu,#layers';
+  const rows='.catalog_row,#items>.item,#menu button,#menu a,#zip_menu button,#filters summary,#filters label,.wallet_menu>button,.gift_row,#layers button';
+  let previous=null;
+  function move(event){
+    const group=event.target.closest(groups);
+    if(!group||event.target.closest(':disabled'))return;
+    const row=event.target.closest(rows);
+    if(!row||row===previous)return;
+    let offset=0;
+    if(previous?.isConnected&&previous.closest(groups)===group){
+      const from=previous.getBoundingClientRect();
+      const to=row.getBoundingClientRect();
+      const transform=getComputedStyle(previous,'::before').transform;
+      offset=from.top-to.top+(transform==='none'?0:new DOMMatrix(transform).m42);
+    }
+    previous?.classList.remove('sliding_hover');
+    row.style.setProperty('--slide-y',offset+'px');
+    row.classList.add('sliding_hover');
+    previous=row;
+  }
+  document.addEventListener('pointerover',move);
+  document.addEventListener('pointerout',event=>{
+    if(!previous)return;
+    const group=previous.closest(groups);
+    if(group&&event.relatedTarget&&group.contains(event.relatedTarget))return;
+    previous.classList.remove('sliding_hover');
+    previous=null;
+  });
+})();
