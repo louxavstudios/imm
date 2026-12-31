@@ -716,7 +716,11 @@ const submitGift=async(key,amount,session)=>{
   closeWalletMenu();
   try{
     const result=await request('give_item',{item:key,amount,session});
-    if(result.complete)new EcxoNotification(result.message,'#f4c653',true,5000);
+    if(result.complete){
+      const label=document.createElement('span');
+      label.textContent=result.message;
+      new window.EcxoNotification(label.innerHTML);
+    }
     else await report(result.message);
   }catch(error){await report(error.message,true);}
   finally{giving=false;syncCheats();}
@@ -990,7 +994,7 @@ async function checkMirror(manual) {
       }
       if (result.status==='error') throw Error(result.error);
       if (result.status==='current' || result.status==='deferred') {
-        if (manual && result.status==='current') await report('Louxav IMM 0.0.29 is up to date.');
+        if (manual && result.status==='current') await report('Louxav IMM 0.0.30 is up to date.');
         return;
       }
       await new Promise(resolve=>setTimeout(resolve,650));

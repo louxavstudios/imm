@@ -11,7 +11,7 @@ from modal import compile_readme, patch_edk
 ROOT = Path(__file__).resolve().parent
 SDK = ROOT / 'sdk'
 REV = 'c0b09d61cab179feecb1cb166ed3cccb740d5ad0'
-NAME = 'IMM-Setup-0.0.29'
+NAME = 'IMM-Setup-0.0.30'
 subprocess.run(['pwsh', '-NoProfile', '-File', str(ROOT / 'artwork.ps1')], check=True)
 subprocess.run(['pwsh', '-NoProfile', '-File', str(ROOT / 'icon.ps1')], check=True)
 if not SDK.exists():
@@ -32,6 +32,15 @@ for folder in ('ui', 'server', 'private', 'public'):
             dest.rename(backup)
     if (ROOT / folder).exists():
         shutil.copytree(ROOT / folder, dest, dirs_exist_ok=True, ignore=shutil.ignore_patterns('__pycache__'))
+
+# Inline Ecxo's module for WebView2 file origins without changing its source.
+pages = SDK / 'ui/pages'
+index = pages / 'index.html'
+entry = index.read_text(encoding='utf8')
+module = (pages / 'Notification.js').read_text(encoding='utf8')
+statement = 'import { Notification } from "./Notification.js";'
+assert entry.count(statement) == 1
+index.write_text(entry.replace(statement, module), encoding='utf8')
 
 shutil.copyfile(ROOT / 'imm.ico', SDK / 'imm.ico')
 shutil.copyfile(ROOT / 'properties.config', SDK / 'properties.config')

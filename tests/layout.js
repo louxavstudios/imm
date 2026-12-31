@@ -65,7 +65,13 @@ async function testLayout() {
         return {result:req.action==='library'?{...library,packages:window.installed}:req.action==='config'?
         (req.mode==='paste'?config:req.mode==='apply'?req.config:null):{status:'current',installed:'2.5.2',latest:'2.5.2'}};};
     });
-    await page.goto(pathToFileURL(resolve('ui/pages/index.html')).href);
+    const {readFileSync}=require('node:fs');
+    const entry=readFileSync('ui/pages/index.html','utf8');
+    const library=readFileSync('ui/pages/Notification.js','utf8');
+    const test_page=resolve('ui/pages/test-'+process.pid+'.html');
+    require('node:fs').writeFileSync(test_page,entry.replace('import { Notification } from "./Notification.js";',()=>library),{flag:'wx'});
+    try{await page.goto(pathToFileURL(test_page).href);}
+    finally{require('node:fs').unlinkSync(test_page);}
     await page.waitForSelector('.item');
     assert.equal(await page.locator('nav button').count(),5);
     const cheats_tab=page.locator('[data-tab="cheats"]');
@@ -218,7 +224,7 @@ async function testLayout() {
       await page.click('#'+control);
     }
     assert.deepEqual(await page.evaluate(()=>window.reports),[
-      'Original IMM\nInstalled version 2.5.2','Original IMM 2.5.2 is up to date.','Louxav IMM 0.0.29 is up to date.'
+      'Original IMM\nInstalled version 2.5.2','Original IMM 2.5.2 is up to date.','Louxav IMM 0.0.30 is up to date.'
     ]);
     await page.setViewportSize({width:1200,height:700});
     await page.click('#game');
@@ -272,7 +278,15 @@ async function testLayout() {
     await page.waitForFunction(()=>window.gift==='Concrete_Wall'&&window.amount===12);
     await page.waitForSelector('#通知容器 button');
     assert((await page.innerText('#通知容器')).includes('12 × Concrete Wall'));
+    assert.deepEqual(await page.evaluate(()=>{
+      const container=getComputedStyle(document.querySelector('#通知容器'));
+      const card=getComputedStyle(document.querySelector('#通知容器>div'));
+      const close=getComputedStyle(document.querySelector('#通知容器 svg'));
+      return [container.width,container.right,container.bottom,card.borderLeftWidth,card.borderLeftColor,
+        card.borderRadius,card.minHeight,card.padding,close.width,close.height,close.fill];
+    }),['200px','10px','10px','6px','rgb(255, 255, 255)','0px','50px','4px 6px','16px','16px','rgb(227, 227, 227)']);
     await page.click('#通知容器 button');
+    assert.equal(await page.locator('#通知容器>div').count(),0);
     assert.equal(await page.locator('.balance').count(),6);
     await page.click('#wallet_profile');
     assert.equal(await page.getByText('Pilot',{exact:true}).getAttribute('title'),'123');
