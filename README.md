@@ -41,7 +41,7 @@ Open **Map** and choose Olympus, Styx, Prometheus, Elysium or one of nine outpos
 
 ## Cheats (experimental)
 
-Use only in trusted private games. Cheating may lead to bans where prohibited. Back up your saves. Launch Icarus and choose **Cheats → Setup**. IMM downloads and verifies [UE4SS 4.0.0](https://github.com/UE4SS-RE/RE-UE4SS/releases/tag/v4.0.0) if needed and installs the companion. Restart Icarus once. To uninstall, close the game and remove only the `Icarus/Binaries/Win64/ue4ss/Mods/LouxavIMM` folder.
+Use only in trusted private games. Cheating may lead to bans where prohibited. Back up your saves. Choose **Cheats → Setup** even with Icarus closed. IMM downloads and verifies [UE4SS 4.0.0](https://github.com/UE4SS-RE/RE-UE4SS/releases/tag/v4.0.0) if needed and installs the companion. Launch or restart Icarus after setup. To uninstall, close the game and remove only the `Icarus/Binaries/Win64/ue4ss/Mods/LouxavIMM` folder.
 
 Switches reset on game restart. Reopen the crafting, Workshop or Biolab screen after changing costs. Requirements such as research prerequisites, missions and DLC still apply. Godmode tries to refill health, stamina, food, water and oxygen every 100 ms. **Partial** means a refill could not be verified.
 

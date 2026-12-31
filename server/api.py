@@ -270,14 +270,15 @@ def dispatch(request):
     if action in ('balances','save_balances'):
         from server import balances
         return balances.dispatch(request,game_folder(root).parent.parent,ask)
+    if action == 'loader_status':
+        from server import cheats
+        return cheats.control(game_folder(root).parent.parent,{},installation_only=True)
     if action == 'setup_loader':
         from server import loader
         content = game_folder(root).parent.parent
-        if game_control.state(content) != 'running':
-            raise ValueError('Launch Icarus to use')
         if any(not job.done() for job in modfiles.jobs.values()):
             raise ValueError('A mod operation is already running.')
-        if not ask('Set up UE4SS 4 and the IMM companion for private games?\n\n'+str(content.parent/'Binaries/Win64')+'\n\nExisting installations will be preserved. Restart Icarus after setup.'):
+        if not ask('Set up UE4SS 4 and the IMM companion for private games?\n\n'+str(content.parent/'Binaries/Win64')+'\n\nExisting installations will be preserved. Launch or restart Icarus after setup.'):
             return None
         modfiles.jobs['loader'] = modfiles.executor.submit(loader.install,content)
         return 'loader'

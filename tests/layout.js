@@ -52,6 +52,8 @@ async function testLayout() {
           if(req.operation!=='preview'){window.applied=req.operation==='apply';return {result:'Saved'};}
           return {result:{specs:{gpu:'RTX 4060',cpu:'Ryzen',ram:16,vram:8192,width:1920,height:1080,hz:60},changes:window.applied?[]:['Effects Medium to Low'],cap:60,backup:!!window.applied,running:false}};
         }
+        if (req.action==='loader_status') return {result:{installed:false,upgrade:!!window.needs_update}};
+        if (req.action==='setup_loader') {window.setup_requested=true;return {result:null};}
         if (req.action==='cheats') {
           if (window.loader_missing) return {result:{ready:false,installed:false,message:'Setup needed'}};
           if (req.toggle) window.checked_key=req.toggle;
@@ -124,7 +126,12 @@ async function testLayout() {
     await cheats_tab.click();
     assert(await page.isVisible('#trainer'));
     assert.equal(await page.locator('#switches button:enabled').count(),0);
-    assert(await page.isDisabled('#setup_loader'));
+    await page.waitForSelector('#setup_loader:enabled');
+    await page.click('#setup_loader');
+    await page.waitForFunction(()=>window.setup_requested);
+    await page.evaluate(()=>window.needs_update=true);
+    await page.waitForFunction(()=>document.querySelector('#setup_loader').textContent==='Update');
+    assert.equal(await page.locator('#switches button:enabled').count(),0);
     assert(await page.evaluate(()=>window.sound_events.some(url=>url.endsWith('100026.mp3'))&&window.sound_events.some(url=>url.endsWith('100027.mp3'))));
     await page.click('[data-tab="map"]');
     assert(await page.isVisible('#map_surface'));
@@ -292,7 +299,7 @@ async function testLayout() {
       await page.click('#'+control);
     }
     assert.deepEqual(await page.evaluate(()=>window.reports),[
-      'Original IMM\nInstalled version 2.5.2','Original IMM 2.5.2 is up to date.','Louxav IMM 0.0.41 is up to date.'
+      'Original IMM\nInstalled version 2.5.2','Original IMM 2.5.2 is up to date.','Louxav IMM 0.0.42 is up to date.'
     ]);
     await page.setViewportSize({width:1200,height:700});
     await page.click('#game');

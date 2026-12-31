@@ -92,7 +92,7 @@ def channel():
     return Path(os.environ.get('LOCALAPPDATA',Path.home()))/'Louxav/IMM/Session'
 
 
-def control(content, request):
+def control(content, request, *, installation_only=False):
     loader = content.parent / 'Binaries/Win64/ue4ss'
     folder = loader / 'Mods/LouxavIMM'
     def offline(message, installed=False):
@@ -105,6 +105,8 @@ def control(content, request):
         return offline('UE4SS detected. Click Setup to install the IMM companion.')
     if '-- IMM items v9' not in (folder/'Scripts/main.lua').read_text(encoding='utf8'):
         return dict(ready=False,installed=False,upgrade=True,message='Update the IMM companion for Disable Storms and Unlimited Carry, then restart Icarus.')
+    if installation_only:
+        return offline('Launch Icarus to enable cheats.', True)
     if (folder/'user-channel.txt').is_file():
         folder = channel()
     status = folder / 'status.txt'

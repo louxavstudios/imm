@@ -678,9 +678,7 @@ cheat_settings.addEventListener('close',()=>cheat_settings_button.focus());
 let checking_cheats=false, installing_loader=false;
 function disableCheats(){
   if(open_wallet&&open_wallet.trigger!==account)closeWalletMenu();
-  item_button.disabled=setup_loader.disabled=true;
-  setup_loader.textContent='Setup';
-  setup_loader.title='Launch Icarus to use';
+  item_button.disabled=true;
   for(const control of Object.values(switches)){
     control.disabled=true;
     control.textContent='Off';
@@ -690,8 +688,18 @@ function disableCheats(){
   find('#session').textContent=find('#cheat_settings_status').textContent='Launch Icarus to enable cheats.';
 }
 async function syncCheats(change={}) {
-  if(game_state!=='running')return;
   if (active!=='cheats'||checking_cheats||installing_loader) return;
+  if(game_state!=='running'){
+    if(change.toggle)return;
+    checking_cheats=true;
+    try {
+      const result=await request('loader_status');
+      if(!installing_loader&&game_state!=='running')showSetupState(result.installed,result.upgrade);
+    } catch {
+      if(!installing_loader)showSetupState(false);
+    } finally {checking_cheats=false;}
+    return;
+  }
   checking_cheats=true;
   const status=find('#session');
   let ready=false, can_manage_guests=false;
@@ -887,7 +895,7 @@ item_button.onclick=safely(async()=>{
 const setup_loader=find('#setup_loader');
 function showSetupState(installed,upgrade=false) {
   setup_loader.disabled=Boolean(installed);
-  setup_loader.textContent=installed?'Active':upgrade?'Update':'Setup';
+  setup_loader.textContent=installed?(game_state==='running'?'Active':'Installed'):upgrade?'Update':'Setup';
   setup_loader.title=installed?'UE4SS and the IMM companion are installed':upgrade?'Update the IMM companion and restart Icarus':'Install UE4SS 4 and the IMM companion';
 }
 setup_loader.onclick=safely(async()=>{
@@ -905,7 +913,6 @@ setup_loader.onclick=safely(async()=>{
     }
   } finally {
     installing_loader=false;
-    if(game_state!=='running'){disableCheats();return;}
     showSetupState(false);
     await syncCheats();
   }
@@ -1143,7 +1150,7 @@ async function checkMirror(manual) {
       }
       if (result.status==='error') throw Error(result.error);
       if (result.status==='current' || result.status==='deferred') {
-        if (manual && result.status==='current') await report('Louxav IMM 0.0.41 is up to date.');
+        if (manual && result.status==='current') await report('Louxav IMM 0.0.42 is up to date.');
         return;
       }
       await new Promise(resolve=>setTimeout(resolve,650));
