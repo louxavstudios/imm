@@ -32,31 +32,15 @@ def items(root):
     return result
 
 
-def quantity(label):
-    import subprocess
-    shell=Path(os.environ['SystemRoot'])/'System32/WindowsPowerShell/v1.0/powershell.exe'
-    script="""Add-Type -AssemblyName Microsoft.VisualBasic
-    [Microsoft.VisualBasic.Interaction]::InputBox($env:IMM_ITEM, 'Give Item - Quantity (1 to 999)', '1')"""
-    value=subprocess.check_output([str(shell),'-NoProfile','-Command',script],
-        env={**os.environ,'IMM_ITEM':label},creationflags=subprocess.CREATE_NO_WINDOW,text=True).strip()
-    if not value:
-        return None
-    if not re.fullmatch('[1-9][0-9]{0,2}',value):
+def give(root,content,key,amount,session):
+    if type(amount) is not int or not 1 <= amount <= 999:
         raise ValueError('Enter a whole number from 1 to 999.')
-    return int(value)
-
-
-def give(root,content,key):
     import secrets
     catalog=items(root)
     if key not in catalog:
         raise ValueError('Unknown item template.')
-    session=control(content,{}).get('session')
     if not session:
         raise ValueError('Connect the IMM companion first.')
-    amount=quantity(catalog[key]+' ('+key+')')
-    if amount is None:
-        return None
     if control(content,{}).get('session')!=session:
         raise ValueError('Icarus session changed. Choose the item again.')
     folder=content.parent/'Binaries/Win64/ue4ss/Mods/LouxavIMM'
@@ -81,9 +65,9 @@ def give(root,content,key):
             if result[1].isdigit():
                 added=int(result[1])
                 if added==amount:
-                    return f'Added {added} × {catalog[key]} to your backpack.'
+                    return dict(complete=True,message=f'Added {added} × {catalog[key]} to your backpack.')
                 if added:
-                    return f'Added {added} of {amount} × {catalog[key]}. Check available backpack space.'
+                    return dict(complete=False,message=f'Added {added} of {amount} × {catalog[key]}. Check available backpack space.')
                 raise ValueError('The backpack count did not increase. Check available slots and the item requirements.')
             reason={
                 'host':'Enter a solo prospect or host a local game.',

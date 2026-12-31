@@ -672,6 +672,55 @@ const item_results=element('div','',item_menu);
 let item_list=[],giving=false;
 const item_favourites=new Set();
 const item_aliases={Uranium_Raw:'uranium ore',Uranium_Rod:'uranium rods'};
+let item_session=null;
+function editQuantity(row,button,star,key,name){
+  if(giving)return;
+  const form=document.createElement('form');
+  const input=element('input','',form);
+  input.type='text';
+  input.inputMode='numeric';
+  input.value='1';
+  input.required=true;
+  input.pattern='[1-9][0-9]{0,2}';
+  input.title='Enter a quantity from 1 to 999';
+  input.setAttribute('aria-label','Quantity for '+name);
+  const send=element('button','Give',form);
+  send.type='submit';
+  send.title='Give '+name+' (Enter)';
+  const cancel=element('button','×',form);
+  cancel.type='button';
+  cancel.title='Cancel (Escape)';
+  cancel.setAttribute('aria-label','Cancel quantity');
+  function restore(){
+    if(row.contains(form))row.replaceChildren(button,star);
+  }
+  cancel.onclick=()=>{restore();button.focus();};
+  form.onkeydown=event=>{
+    event.stopPropagation();
+    if(event.key==='Escape'){event.preventDefault();cancel.click();}
+  };
+  form.onfocusout=event=>{
+    if(!form.contains(event.relatedTarget))restore();
+  };
+  form.onsubmit=event=>{
+    event.preventDefault();
+    if(!giving&&form.reportValidity())submitGift(key,Number(input.value),item_session);
+  };
+  row.replaceChildren(form);
+  input.focus({preventScroll:true});
+  input.select();
+}
+const submitGift=async(key,amount,session)=>{
+  giving=true;
+  item_button.disabled=true;
+  closeWalletMenu();
+  try{
+    const result=await request('give_item',{item:key,amount,session});
+    if(result.complete)new EcxoNotification(result.message,'#f4c653',true,5000);
+    else await report(result.message);
+  }catch(error){await report(error.message,true);}
+  finally{giving=false;syncCheats();}
+};
 function showItems(){
   const words=item_search.value.toLowerCase().trim().split(/\s+/);
   const rows=document.createDocumentFragment();
@@ -701,16 +750,7 @@ function showItems(){
     });
     button.title=name+' · '+key;
     element('small',key==='Uranium_Raw'?'Uranium Ore · '+key:key,button);
-    button.onclick=safely(async()=>{
-      if(giving)return;
-      closeWalletMenu();
-      giving=true;
-      item_button.disabled=true;
-      try{
-        const result=await request('give_item',{item:key});
-        if(result)await report(result);
-      }finally{giving=false;syncCheats();}
-    });
+    button.onclick=()=>editQuantity(row,button,star,key,name);
   }
   rows.append(others);
   if(!rows.childElementCount)element('p','No matching items.',rows);
@@ -727,6 +767,7 @@ item_button.onclick=safely(async()=>{
   item_results.textContent='Loading items…';
   try{
     const result=await request('items');
+    item_session=result.session;
     item_favourites.clear();
     for(const key of result.favourites)item_favourites.add(key);
     item_list=Object.entries(result.items).sort((a,b)=>a[1].localeCompare(b[1])||a[0].length-b[0].length);
@@ -949,7 +990,7 @@ async function checkMirror(manual) {
       }
       if (result.status==='error') throw Error(result.error);
       if (result.status==='current' || result.status==='deferred') {
-        if (manual && result.status==='current') await report('Louxav IMM 0.0.28 is up to date.');
+        if (manual && result.status==='current') await report('Louxav IMM 0.0.29 is up to date.');
         return;
       }
       await new Promise(resolve=>setTimeout(resolve,650));

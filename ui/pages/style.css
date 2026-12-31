@@ -206,3 +206,11 @@ img.placeholder{object-fit:cover}
 .gift_row:hover,.gift_row:focus-within{background:#393939}
 #item_menu .gift_row button{min-width:0;background:transparent}
 #item_menu .star{display:flex;align-items:center;justify-content:center;width:32px;padding:0}
+
+#item_menu .gift_row form{display:flex;gap:5px;align-items:center;height:52px;width:100%;padding:5px}
+#item_menu form input{min-width:0;flex:1;border-color:#f4c653}
+#item_menu form button{width:auto;background:#333;padding:8px 11px}
+#item_menu form button[type=submit]{background:#f4f4f4;color:#141414}
+#通知容器{position:fixed;bottom:16px;right:16px;display:flex;flex-direction:column;gap:6px;z-index:9999;width:min(315px,90vw);pointer-events:none}
+#通知容器>div{pointer-events:auto;background:#222;border:1px solid #404040;border-left:4px solid;box-shadow:0 6px 24px #0008;border-radius:8px;min-height:50px;display:flex;align-items:center;gap:8px;padding:8px 10px 8px 14px;color:white;font-size:13px;overflow-wrap:anywhere}
+#通知容器 button{margin-left:auto;font-size:18px;padding:4px 8px}

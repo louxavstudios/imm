@@ -276,9 +276,9 @@ def dispatch(request):
         if game_control.state(content) != 'running':
             raise ValueError('Launch Icarus to use')
         if action=='items':
-            return dict(items=cheats.items(root),favourites=preferences().get('item_favourites',[]))
+            return dict(session=cheats.control(content,{}).get("session"),items=cheats.items(root),favourites=preferences().get('item_favourites',[]))
         if action=='give_item':
-            return cheats.give(root,content,request['item'])
+            return cheats.give(root,content,request['item'],request.get('amount'),request.get('session'))
         return cheats.control(content, request)
     if action in ('game_status','stop_game','game'):
         content=game_folder(root).parent.parent

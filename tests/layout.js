@@ -37,7 +37,7 @@ async function testLayout() {
         if(req.action==='save_balances'){window.saved_wallet=req;return {result:'Saved'};}
         if(req.action==='item_favourite'){window.pins=req.on?[req.id]:[];return {result:true};}
         if(req.action==='items') return {result:{favourites:window.pins||[],items:{Concrete_Wall:'Concrete Wall',Wood:'Wood',Uranium_Raw:'Raw Uranium',Uranium_Rod:'Uranium Rod'}}};
-        if(req.action==='give_item'){window.gift=req.item;return {result:null};}
+        if(req.action==='give_item'){window.gift=req.item;window.amount=req.amount;return {result:{complete:true,message:'Added '+req.amount+' × Concrete Wall to your backpack.'}};}
         if (req.action==='cheats') {
           if (window.loader_missing) return {result:{ready:false,installed:false,message:'Setup needed'}};
           if (req.toggle) window.checked_key=req.toggle;
@@ -218,7 +218,7 @@ async function testLayout() {
       await page.click('#'+control);
     }
     assert.deepEqual(await page.evaluate(()=>window.reports),[
-      'Original IMM\nInstalled version 2.5.2','Original IMM 2.5.2 is up to date.','Louxav IMM 0.0.28 is up to date.'
+      'Original IMM\nInstalled version 2.5.2','Original IMM 2.5.2 is up to date.','Louxav IMM 0.0.29 is up to date.'
     ]);
     await page.setViewportSize({width:1200,height:700});
     await page.click('#game');
@@ -260,7 +260,19 @@ async function testLayout() {
     }
     await page.fill('#item_menu input','concrete');
     await page.locator('#item_menu button').first().click();
-    await page.waitForFunction(()=>window.gift==='Concrete_Wall');
+    const quantity=page.locator('#item_menu form input');
+    await quantity.press('Escape');
+    assert(!(await page.evaluate(()=>window.gift)));
+    await page.locator('#item_menu button').first().click();
+    await quantity.fill('0');
+    await quantity.press('Enter');
+    assert(!(await page.evaluate(()=>window.gift)));
+    await quantity.fill('12');
+    await quantity.press('Enter');
+    await page.waitForFunction(()=>window.gift==='Concrete_Wall'&&window.amount===12);
+    await page.waitForSelector('#通知容器 button');
+    assert((await page.innerText('#通知容器')).includes('12 × Concrete Wall'));
+    await page.click('#通知容器 button');
     assert.equal(await page.locator('.balance').count(),6);
     await page.click('#wallet_profile');
     assert.equal(await page.getByText('Pilot',{exact:true}).getAttribute('title'),'123');

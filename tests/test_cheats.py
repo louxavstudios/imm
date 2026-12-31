@@ -46,6 +46,11 @@ class Companion(unittest.TestCase):
             status.write_text('bad')
             self.assertFalse(check()['ready'])
 
+    def test_gift_quantity(self):
+        for amount in (True,None,0,1.5,-2,1000,'12'):
+            with self.assertRaises(ValueError):
+                cheats.give(None,None,'Wood',amount,'42')
+
     def test_lua_switches(self):
         try:
             from lupa import LuaRuntime

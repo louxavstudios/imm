@@ -45,7 +45,7 @@ For solo play only. Back up your saves. Launch Icarus and choose **Cheats → Se
 
 Switches reset on game restart. Reopen the crafting, Workshop or Biolab screen after changing costs. Requirements such as research prerequisites, missions and DLC still apply. Godmode tries to refill health, stamina, food, water and oxygen on the host. These controls are unverified in live gameplay. An **On** status confirms a data edit, not a guarantee against death, resource loss or item wear. Restart the game if a change fails.
 
-Click Update in Cheats if shown and restart Icarus. In a solo or locally hosted prospect, use Give Item → Search Item, select a template and enter 1–999. Check your inventory before retrying. Server rules and inventory space may limit delivery.
+Click Update in Cheats if shown and restart Icarus. In a solo or locally hosted prospect, use Give Item → Search Item, select a template and enter 1–999 in the row. Press Enter or click Give to confirm. Escape cancels. Check your inventory before retrying. Server rules and inventory space may limit delivery.
 
 ### Edit local balances
 
