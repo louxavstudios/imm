@@ -62,7 +62,7 @@ function button(parent,label,callback,primary=false) {
     'Install to game':"Directly install the mod to your game's mods folder",
     'Remove from library':'Remove the saved copy and keep any installed package',
     'Remove from game':'Move the installed package to recovery and keep your library copy',
-    'Readme':'Read the mod instructions in a separate window',
+    'Readme':'Read the mod instructions here',
     'Disable':'Keep this package in the mods folder but prevent it from loading',
     'Enable':'Load this package the next time you start Icarus'
   })[label]||label.replace(/ ↗$/,'');
@@ -133,6 +133,15 @@ function details() {
   element('h2',item.name,heading);
   element('small',meta(item),heading);
   const row=group();
+  const plan=updatePlan(item,data);
+  function extraActions(){
+    if(plan){
+      const update=button(row,'Update',()=>modAction('update_mod',plan.mod,plan));
+      update.title='Update '+[plan.key&&'library',plan.installed&&'game'].filter(Boolean).join(' and ')+' to v'+plan.mod.version;
+      update.classList.add('mod_update');
+    }
+    if(item.localReadme||githubUrl(item.readme))button(row,'Readme',()=>openReadme(item));
+  }
   if (item.package) {
     button(row,item.package.disabled?'Enable':'Disable',async()=>{
       const result=await request('toggle',{name:item.package.name});
@@ -141,6 +150,8 @@ function details() {
     });
     button(row,'Remove from game',()=>removePackage(item.package));
     button(row,'Open mods folder ↗',()=>request('folder'));
+    extraActions();
+    if(item.package.version)element('small','Installed v'+item.package.version,panel);
     element('p',item.description || 'Standalone game package.',panel);
     element('p',item.package.name+' · '+(item.package.size/1048576).toFixed(2)+' MB',panel);
     return;
@@ -151,7 +162,7 @@ function details() {
   if (item.installed) button(row,'Remove from game',()=>removePackage(item.installed),true);
   else button(row,'Install to game',()=>modAction(saved?'install_saved':'install_mod',item),true).disabled=!available;
   if (!saved && wrongCatalogFile(item)) element('p','This catalog entry links to More Drop Ship Slots. Downloads are disabled until the catalog is corrected.',panel);
-  if (item.localReadme || githubUrl(item.readme)) button(row,'Readme',()=>openReadme(item));
+  extraActions();
   element('h3','Description',panel);
   element('p',item.description || 'No description provided by the author.',panel);
   const info=element('dl','',panel);
@@ -189,17 +200,21 @@ function updateBatchButtons() {
 }
 find('#install_all').onclick=safely(()=>modAction('install_all'));
 find('#uninstall_all').onclick=safely(()=>modAction('uninstall_all'));
-async function modAction(action,item={}) {
+async function modAction(action,item={},plan) {
   if (busy) return report('Another mod operation is in progress.');
-  const order=action==='save_mod'?['exmodz','exmod','pak','zip']:['pak','exmodz','exmod','zip'];
+  const order=action==='save_mod'||(plan?.key&&!plan.installed)?['exmodz','exmod','pak','zip']:['pak','exmodz','exmod','zip'];
   const kind=order.find(type=>item.downloads?.[type]);
   busy=true;
   updateBatchButtons();
   const entries=action==='install_all'?data.local.filter(mod=>mod.key!=='IMM_Merged_Mod'&&!mod.installed)
-    .map(mod=>({key:mod.key,origin:mod.catalog_item?modId(mod.catalog_item):null})):undefined;
+    .map(mod=>({key:mod.key,origin:mod.catalog_item?{id:modId(mod.catalog_item),version:mod.version}:null})):undefined;
   const buttons=[...panel.querySelectorAll('.actions button:not(:disabled)')];
   try {
-    const id=await request(action,{entries,key:item.key,kind,url:item.downloads?.[kind],origin:item.key?(item.catalog_item?modId(item.catalog_item):null):modId(item)});
+    const mod=item.catalog_item||item;
+    const origin={id:modId(mod),version:item.version};
+    const file=plan?.installed;
+    const id=await request(action,{entries,key:plan?.key||item.key,kind,url:item.downloads?.[kind],origin,
+      version:item.version,package:file?.name,size:file?.size,modified:file?.modified});
     if (!id) return;
     buttons.forEach(control=>control.disabled=true);
     while (true) {
@@ -257,7 +272,8 @@ function render() {
     thumbnail(item,entry,true);
     const info=element('span','',entry);
     element('b',item.name,info);
-    element('small',meta(item),info);
+    const plan=updatePlan(item,data);
+    element('small',meta(item)+(plan?' · Update to v'+plan.mod.version:''),info);
     if (item.local_version!==undefined && !item.package) element('em',item.local_version===item.version?'In library':'Version differs',entry);
 
     if (active==='catalog') {
@@ -429,26 +445,54 @@ find('#reset_filters').onclick=()=>{
 };
 buildCategories();
 updateCategories();
-let reader_open=false;
 async function openReadme(item) {
-  if (reader_open) return;
-  reader_open=true;
-  let id;
-  try {
-    id=await request('readme',{key:item.key,url:item.readme,name:item.name});
-    if (typeof window.openModal!=='function' && typeof window._openModalNative==='function') {
-      window.openModal=name=>new Promise(resolve=>{
-        window.__esd_resolveModal=resolve;
-        window._openModalNative(name);
-      });
-    }
-    if (typeof window.openModal!=='function') throw Error('The Readme window could not initialize. Restart IMM.');
-    const result=await window.openModal('readme');
-    if (result?.error) throw Error(result.error);
-  } finally {
-    try {if (id) await request('readme_end',{id});}
-    finally {reader_open=false;}
+  view='readme';
+  panel.replaceChildren();
+  panel.scrollTop=0;
+  button(group(),'Back to details',details);
+  element('h2',item.name,panel);
+  const body=element('article','Loading readme…',panel);
+  body.className='inline_readme';
+  body.onclick=safelyLink;
+  function safelyLink(event){
+    const link=event.target.closest('a');
+    if(!link)return;
+    event.preventDefault();
+    safely(()=>request('readme_link',{url:link.href}))();
   }
+  try{
+    const id=await request('readme',{key:item.key,url:item.readme,name:item.name});
+    while(body.isConnected){
+      const result=await request('readme_status',{id});
+      if(result){
+        body.replaceChildren();
+        markdown(body,result.text,result.source);
+        return;
+      }
+      await new Promise(resolve=>setTimeout(resolve,200));
+    }
+  }catch(error){body.textContent=error.message;}
+}
+
+let refreshing_catalog=false;
+async function refreshCatalog(manual=false){
+  if(refreshing_catalog)return;
+  refreshing_catalog=true;
+  const control=find('#refresh');
+  control.disabled=true;
+  try{
+    await request('refresh_catalog');
+    while(!await request('catalog_status'))await new Promise(resolve=>setTimeout(resolve,400));
+    while(busy)await new Promise(resolve=>setTimeout(resolve,250));
+    const reading=view==='readme'&&panel.querySelector('.inline_readme')?Array.from(panel.childNodes):null;
+    const scroll=panel.scrollTop;
+    await refresh(manual);
+    if(reading&&selected){panel.replaceChildren(...reading);panel.scrollTop=scroll;view='readme';}
+    control.title='Refresh mods';
+  }catch(error){
+    control.title='Catalog unavailable. Using saved mods. Click to retry.';
+    if(manual){await refresh(true);await report(error.message,true);}
+  }finally{control.disabled=false;refreshing_catalog=false;}
 }
 async function openManager() {await request('manager');await report('Original IMM opened. Refresh the library after making changes.');}
 const terrain=find('#terrain');
@@ -1008,11 +1052,12 @@ find('#choose').onclick=safely(async()=>{
     list.replaceChildren();
     panel.replaceChildren();
     await refresh();
+    await refreshCatalog();
   }
 });
 find('#refresh').onclick=safely(async()=>{
   const previous=view;
-  await refresh(true);
+  await refreshCatalog(true);
 
   if (previous==='packages') packages();
 });
@@ -1108,6 +1153,7 @@ async function startManager() {
     return;
   }
   await refresh();
+  await refreshCatalog();
 }
 safely(startManager)();
 
@@ -1151,7 +1197,7 @@ async function checkMirror(manual) {
       }
       if (result.status==='error') throw Error(result.error);
       if (result.status==='current' || result.status==='deferred') {
-        if (manual && result.status==='current') await report('Louxav IMM 0.0.43 is up to date.');
+        if (manual && result.status==='current') await report('Louxav IMM 0.0.44 is up to date.');
         return;
       }
       await new Promise(resolve=>setTimeout(resolve,650));

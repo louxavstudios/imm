@@ -126,6 +126,18 @@ def catalog():
     return {'documents':docs}
 
 
+def refresh_catalog(root):
+    payload = catalog()
+    docs = payload['documents']
+    if not docs or not all(isinstance(d,dict) and isinstance(d.get('fields'),dict) for d in docs) or not any(d['fields'].get('name',{}).get('stringValue') for d in docs):
+        raise ValueError('Invalid mod catalog.')
+    with tempfile.TemporaryDirectory(dir=root) as temp:
+        stage = Path(temp)/'mods.json'
+        stage.write_text(json.dumps(payload),encoding='utf8')
+        stage.replace(root/'mods.json')
+    return True
+
+
 def initialize(root,content):
     global progress
     progress='Loading the mod catalog…'

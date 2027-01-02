@@ -391,3 +391,74 @@ def perform(root, game, request):
             shutil.copyfile(pak,pending)
             pending.rename(dest)
         return dict(installed_name=dest.name,origin=request.get('origin'),message='Installed '+dest.name+'.')
+
+
+def update_mod(root, game, request, recovery):
+    """Stage both copies before replacing either. Keep the installed filename and disabled state."""
+    from contextlib import ExitStack
+    key = request.get('key')
+    version = request['version']
+    origin = request['origin']
+    record = next((row for row in read(root/'mods.json')['documents']
+                   if row.get('name') == origin['id']), None)
+    fields = record and record['fields']
+    if (not fields or fields['version']['stringValue'] != version or
+            fields['files']['mapValue']['fields'][request['kind']]['stringValue'] != request['url']):
+        raise ValueError('The catalog changed. Refresh before updating.')
+    name = fields['name']['stringValue']
+    author = fields.get('author',{}).get('stringValue','')
+    backup = recovery / uuid.uuid4().hex
+    with ExitStack() as stack:
+        def temporary(parent):
+            return Path(stack.enter_context(tempfile.TemporaryDirectory(dir=parent)))
+        if key:
+            base = root/'Extracted_Mods'
+            old = safe_folder(base,key)
+            info = index(root)
+            local = next((e for e in info['mods'] if e['fileName']==key),None)
+            if not local or not old.is_dir():
+                raise ValueError('Library entry changed. Refresh first.')
+            list(files(old))
+            work = temporary(base)
+            entry, source = prepare(root,work,dict(request,action='save_mod'))
+            new = safe_folder(base,entry['fileName'])
+            if new != old and (new.exists() or any(e['fileName'].casefold()==new.name.casefold() for e in info['mods'])):
+                raise ValueError('The new library folder is already in use.')
+            if not isinstance(read(source/(new.name+'.EXMOD')).get('Rows'),list):
+                raise ValueError('Invalid extracted mod.')
+            local.update(entry,name=name,author=author,version=version,displayname=name)
+        if game:
+            target = modfiles.package(game,request['package'])
+            if target.name.lower().startswith('imm_merged_mod'):
+                raise ValueError('Merged packages cannot be updated individually.')
+            stamp = target.stat()
+            stage = temporary(game)
+            result = perform(root,stage,dict(request,action='install_mod'))
+            pending = stage/result['installed_name']
+            if stamp.st_size!=request['size'] or int(stamp.st_mtime*1000)!=request['modified']:
+                raise ValueError('Package changed. Refresh first.')
+        backup.mkdir(parents=True)
+        if key:
+            shutil.copytree(old,backup/'library')
+            shutil.copy2(root/'ExtractedMods.json',backup)
+        if game:
+            shutil.copy2(target,backup/target.name)
+        with ExitStack() as rollback:
+            if key:
+                old.rename(work/'previous')
+                rollback.callback((work/'previous').rename,old)
+                source.rename(new)
+                rollback.callback(new.rename,source)
+            if game:
+                current = target.stat()
+                if (current.st_size,current.st_mtime_ns)!=(stamp.st_size,stamp.st_mtime_ns):
+                    raise ValueError('Package changed during update.')
+                pending.replace(target)
+                rollback.callback(shutil.copy2,backup/target.name,target)
+            if key:
+                save_index(root,info)
+            rollback.pop_all()
+    message = f'Updated {name} to {version}.\nBackup saved to {backup}'
+    if game:
+        return dict(installed_name=target.name,origin=origin,message=message)
+    return message

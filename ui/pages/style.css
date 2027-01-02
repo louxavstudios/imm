@@ -259,3 +259,9 @@ img.placeholder{object-fit:cover}
 
 @media(min-width:1121px) and (max-width:1230px){#titlebar label{width:13vw}#titlebar nav button{padding:0 6px}}
 @media(max-width:680px){#titlebar nav{gap:2px}#titlebar nav button{padding:0 5px}#titlebar .tab_key{width:16px;height:18px}}
+
+.actions .mod_update{color:#f4c653;background:#382f1e}
+.inline_readme{overflow-wrap:anywhere;line-height:1.55;font-size:14px;color:#d6d6d6}
+.inline_readme a{color:#f4c653}
+.inline_readme pre,.inline_readme blockquote{white-space:pre-wrap;margin:12px 0;padding:12px;background:#222;border-left:2px solid #555}
+.inline_readme h2,.inline_readme h3{margin:20px 0 10px;color:#fff}

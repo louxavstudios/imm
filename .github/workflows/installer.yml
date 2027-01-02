@@ -2,7 +2,7 @@ name: Windows installer
 on:
   push:
     branches: [main]
-    paths: [release/0.0.43.txt, .github/workflows/installer.yml]
+    paths: [release/0.0.44.txt, .github/workflows/installer.yml]
   workflow_dispatch:
 permissions:
   contents: read
@@ -46,21 +46,21 @@ jobs:
           python build.py
           if ($LASTEXITCODE) { exit 1 }
           $destination = Join-Path $env:RUNNER_TEMP "IMM Installed"
-          $setup = Start-Process -FilePath .\sdk\dist\IMM-Setup-0.0.43.exe -ArgumentList "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /DIR=`"$destination`"" -Wait -PassThru -WindowStyle Hidden
+          $setup = Start-Process -FilePath .\sdk\dist\IMM-Setup-0.0.44.exe -ArgumentList "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /DIR=`"$destination`"" -Wait -PassThru -WindowStyle Hidden
           if ($setup.ExitCode -ne 0) { throw "Setup failed $($setup.ExitCode)" }
-          foreach ($file in "IMM.exe","app.pak","properties.config","python311.dll") {
+          foreach ($file in "Icarus Launcher.exe","app.pak","properties.config","python311.dll") {
             if (!(Test-Path (Join-Path $destination $file))) { throw "Missing installed file $file" }
           }
           Write-Host "Silent install passed"
           # Run setup again against the existing installation and verify it launches IMM.
           $log = Join-Path $env:RUNNER_TEMP "imm-upgrade.log"
-          $setup = Start-Process -FilePath .\sdk\dist\IMM-Setup-0.0.43.exe -ArgumentList "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /DIR=`"$destination`" /LOG=`"$log`"" -PassThru -WindowStyle Hidden
+          $setup = Start-Process -FilePath .\sdk\dist\IMM-Setup-0.0.44.exe -ArgumentList "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /DIR=`"$destination`" /LOG=`"$log`"" -PassThru -WindowStyle Hidden
           if (!$setup.WaitForExit(180000)) { throw "Upgrade setup did not finish" }
           if ($setup.ExitCode -ne 0) { throw "Upgrade failed $($setup.ExitCode)" }
-          if ((Get-Content -LiteralPath $log -Raw) -notmatch 'Filename: .+\\IMM\.exe') { throw "Upgrade did not relaunch IMM" }
+          if ((Get-Content -LiteralPath $log -Raw) -notmatch 'Filename: .+\\Icarus Launcher\.exe') { throw "Upgrade did not relaunch IMM" }
           Write-Host "Upgrade relaunch passed"
-          $app = Join-Path $destination "IMM.exe"
-          Get-Process -Name IMM -ErrorAction SilentlyContinue | Where-Object Path -EQ $app | Stop-Process -Force
+          $app = Join-Path $destination "Icarus Launcher.exe"
+          Get-Process -Name "Icarus Launcher" -ErrorAction SilentlyContinue | Where-Object Path -EQ $app | Stop-Process -Force
       - name: Check offline map rendering on a disposable copy
         run: |
           $dest=Join-Path $env:RUNNER_TEMP "MapTest"
@@ -86,7 +86,7 @@ jobs:
           with zipfile.ZipFile(path,'w') as z:
               for p,b in files.items():z.writestr(p,b)
           '@ | python -
-          $proc=Start-Process "$dest\IMM.exe" -WorkingDirectory $dest -PassThru -WindowStyle Hidden
+          $proc=Start-Process "$dest\Icarus Launcher.exe" -WorkingDirectory $dest -PassThru -WindowStyle Hidden
           Start-Sleep 28
           if ($proc.HasExited) {throw "App exited $($proc.ExitCode)"}
           $env:APP_PID=$proc.Id
@@ -132,7 +132,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: IMM-Setup
-          path: sdk/dist/IMM-Setup-0.0.43.exe
+          path: sdk/dist/IMM-Setup-0.0.44.exe
           if-no-files-found: error
   release:
     needs: build
@@ -147,6 +147,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          test -s IMM-Setup-0.0.43.exe
-          sha256sum IMM-Setup-0.0.43.exe > SHA256SUMS.txt
-          gh release create 0.0.43 IMM-Setup-0.0.43.exe SHA256SUMS.txt --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title 0.0.43 --notes "Louxav Studio IMM for Windows x64. Install with IMM-Setup-0.0.43.exe. Requires WebView2 and Icarus. Update the companion for Free Upgrades. Temporary extra points apply to Tech Tree, Talents, Solo, mount, pet and settlement trees. Unlocks may leave a point deficit after disabling. Unsigned installer."
+          test -s IMM-Setup-0.0.44.exe
+          sha256sum IMM-Setup-0.0.44.exe > SHA256SUMS.txt
+          gh release create 0.0.44 IMM-Setup-0.0.44.exe SHA256SUMS.txt --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title 0.0.44 --notes "Icarus Launcher for Windows x64. Install with IMM-Setup-0.0.44.exe. Requires WebView2 and Icarus. Includes startup catalog refresh, mod updates and inline readmes. The installation folder remains IMM. Unsigned installer."

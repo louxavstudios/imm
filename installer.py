@@ -2,7 +2,7 @@
 from pathlib import Path
 
 RELAUNCH = r'''
-Filename: "{app}\IMM.exe"; WorkingDir: "{app}"; StatusMsg: "Reopening IMM..."; Flags: nowait runasoriginaluser; Check: ShouldRelaunch
+Filename: "{app}\Icarus Launcher.exe"; WorkingDir: "{app}"; StatusMsg: "Reopening Icarus Launcher..."; Flags: nowait runasoriginaluser; Check: ShouldRelaunch
 
 [Code]
 var
@@ -20,7 +20,7 @@ end;
 
 function PrepareToInstall(var NeedsRestart: Boolean): String;
 begin
-  WasInstalled := FileExists(ExpandConstant('{app}\IMM.exe'));
+  WasInstalled := FileExists(ExpandConstant('{app}\IMM.exe')) or FileExists(ExpandConstant('{app}\Icarus Launcher.exe'));
   Result := '';
 end;
 
@@ -39,4 +39,14 @@ def enable_relaunch(path: Path):
     # The pinned EDK template ends with [Run], including the runtime dependency.
     if not text.split('[Run]', 1)[1].lstrip().startswith('Filename:') or '\n[' in text.split('[Run]', 1)[1]:
         raise RuntimeError('Unexpected EDK installer run section.')
+    # Preserve EDK's AppId, install directory and Start menu group across upgrades.
+    text = text.replace(r'{app}\IMM.exe', r'{app}\Icarus Launcher.exe')
+    for location in ('{group}', '{autodesktop}'):
+        text = text.replace(location + '\\IMM"', location + '\\Icarus Launcher"')
+    text = text.replace('[Run]', r"""[InstallDelete]
+Type: files; Name: "{app}\IMM.exe"
+Type: files; Name: "{group}\IMM.lnk"
+Type: files; Name: "{autodesktop}\IMM.lnk"
+
+[Run]""")
     path.write_text(text.rstrip() + '\n' + RELAUNCH.strip() + '\n', encoding='utf-8-sig')

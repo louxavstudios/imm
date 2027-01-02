@@ -1,5 +1,8 @@
 """EDK entry point. No network listener or browser-facing file API."""
 import ctypes
+from concurrent.futures import ThreadPoolExecutor
+catalog_worker=ThreadPoolExecutor(max_workers=1)
+catalog_jobs={}
 import json
 from server import updater, library, readme, modfiles, setup_imm, game as game_control
 import base64
@@ -257,7 +260,7 @@ def dispatch(request):
             return result['message']
         if isinstance(result,dict) and 'installed_name' in result:
             info=preferences()
-            info.setdefault('origins',{})[result['installed_name'].lower()]=result['origin']
+            info.setdefault('origins',{})[result['installed_name'].lower().removesuffix('.disabled')]=result['origin']
             save_preferences(info)
             return result['message']
         return result
@@ -306,9 +309,16 @@ def dispatch(request):
         if action=='stop_game':
             return game_control.stop(content,ask)
         return game_control.launch(content)
+    if action == 'refresh_catalog':
+        if root not in catalog_jobs or catalog_jobs[root].done():
+            catalog_jobs[root]=catalog_worker.submit(setup_imm.refresh_catalog,root)
+        return True
+    if action == 'catalog_status':
+        job=catalog_jobs.get(root)
+        return job.result() if job and job.done() else (not job)
     if action == 'readme':
         folder = mod_folder(root, request['key']) if request.get('key') else None
-        return readme.start_window(folder, request.get('url', ''), request.get('name', 'Readme'))
+        return readme.start(folder, request.get('url', ''))
     if action in ('install_all','uninstall_all'):
         if any(not job.done() for job in modfiles.jobs.values()):
             raise ValueError('Another mod operation is in progress.')
@@ -332,10 +342,18 @@ def dispatch(request):
             return None
         modfiles.jobs['batch']=modfiles.executor.submit(batch,root,folder,install,entries)
         return 'batch'
-    if action in ('save_mod','install_mod','install_saved','remove_saved','export_zip','import_zip'):
+    if action in ('update_mod','save_mod','install_mod','install_saved','remove_saved','export_zip','import_zip'):
         if any(not job.done() for job in modfiles.jobs.values()):
             raise ValueError('Another mod operation is in progress.')
-        if action == 'remove_saved':
+        if action=='update_mod':
+            game=game_folder(root) if request.get('package') else None
+            if game and game_control.state(game.parent.parent)!='idle':
+                raise ValueError('Close Icarus before updating installed mods.')
+            targets=[v for v in (request.get('key'), request.get('package')) if v]
+            if not targets or not ask('Update to version '+request['version']+'?\n\n'+'\n'.join(targets)+'\n\nReplaced files will be backed up.'):
+                return None
+            task=lambda: library.update_mod(root,game,request,SETTINGS.parent/'Mod Backups')
+        elif action == 'remove_saved':
             key = library.component(request['key'])
             if not ask('Remove '+key+' from your library?\n\nInstalled packages will stay in the game.'):
                 return None

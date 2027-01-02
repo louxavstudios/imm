@@ -11,7 +11,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-VERSION = '0.0.43'
+VERSION = '0.0.44'
 REPO = 'louxavstudios/imm'
 API = f'https://api.github.com/repos/{REPO}/releases/latest'
 DOWNLOAD = f'https://github.com/{REPO}/releases/download/'
@@ -106,7 +106,7 @@ def launch_installer(info):
         raise ValueError('Installer changed after download.')
     arguments = [str(installer), '/SILENT', '/NORESTART', '/RELAUNCH']
     folder = Path.cwd()
-    if (folder / 'IMM.exe').is_file() and (folder / 'app.pak').is_file():
+    if any((folder / name).is_file() for name in ('Icarus Launcher.exe','IMM.exe')) and (folder / 'app.pak').is_file():
         arguments.append('/DIR=' + str(folder))
     # Let Inno Setup manage its own elevation so it can relaunch as the
     # original user. The installed app closes after starting setup.

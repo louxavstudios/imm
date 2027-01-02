@@ -16,7 +16,7 @@ async function testLayout() {
       const other=Object.fromEntries(Object.entries({name:'Other',author:'Another',version:'1.10',compatibility:'117'}).map(([key,stringValue])=>[key,{stringValue}]));
       fields.files={mapValue:{fields:{pak:{stringValue:'https://github.com/a/b/releases/download/v1/mining.pak'}}}};
       other.files={mapValue:{fields:{exmodz:{stringValue:'https://github.com/a/b'}}}};
-      const library={extracted:{mods:[mod]},database:{documents:[{fields},{fields:other}]},details:{mining:{localReadme:true}},packages:[],warnings:[],history:''};
+      const library={extracted:{mods:[{...mod,version:'1.9'}]},database:{documents:[{name:'mods/mining',fields},{fields:other}]},details:{mining:{localReadme:true}},packages:[],warnings:[],history:''};
       const config={mods:[{name:'Better mining',author:'Example',version:'1.0'},{name:'Missing mod',author:'B'}],options:[]};
       window.sound_events=[];
       window.Audio=class {
@@ -63,11 +63,12 @@ async function testLayout() {
         if (req.action==='game') return {result:'starting'};
         if (req.action==='stop_game') {window.game_status='idle';return {result:'stopping'};}
         if (req.action==='report') window.reports.push(req.text);
+        if(req.action==='refresh_catalog'){window.catalog_checked=true;return {result:true};}
         if (req.action==='readme') {window.reader_calls.push(req.name);return {result:'fixture'};}
         if (req.action==='readme_end') {window.reader_calls.push(req.id);return {result:null};}
         if (req.action==='install_mod' || req.action==='install_saved') {
           window.mod_requests.push(req);
-          window.installed=[{name:'mining.pak',size:4096,modified:0,disabled:false}];
+          window.installed=[{name:'mining.pak',origin:{id:'mods/mining',version:'1.8'},size:4096,modified:0,disabled:false}];
           return {result:'download_fixture'};
         }
         if (req.action==='download_status') return {result:'Installed mining.pak.'};
@@ -192,6 +193,8 @@ async function testLayout() {
     assert(await page.isVisible('#import_zip'));
     assert(await page.isVisible('#export_zip'));
     await page.keyboard.press('Escape');
+    assert(await page.evaluate(()=>window.catalog_checked));
+    assert(await page.isVisible('aside .mod_update'));
     assert(await page.getByText('Remove from library',{exact:true}).isVisible());
     assert(await page.getByText('Install to game',{exact:true}).isVisible());
     await page.click('#help');
@@ -226,11 +229,11 @@ async function testLayout() {
     await page.waitForFunction(()=>document.querySelector('.item img')?.complete);
     assert.equal(await page.locator('.item img').evaluate(el=>getComputedStyle(el).objectFit),'cover');
     await page.getByRole('button',{name:'Readme',exact:true}).click();
-    await page.waitForFunction(()=>window.reader_calls.includes('readme'));
-    assert.deepEqual(await page.evaluate(()=>window.reader_calls),['Better mining','readme']);
-    assert.equal(await page.locator('#readme_dialog').count(),0);
-    await page.evaluate(()=>window.closeReader(null));
-    await page.waitForFunction(()=>window.reader_calls.includes('fixture'));
+    await page.waitForSelector('aside .inline_readme h2');
+    assert.deepEqual(await page.evaluate(()=>window.reader_calls),['Better mining']);
+    assert.equal(await page.locator('aside .inline_readme img').count(),0);
+    await page.getByRole('button',{name:'Back to details'}).click();
+    assert(await page.isVisible('aside .mod_update'));
     await page.click('#filter_toggle');
     await page.click('#reset_filters');
     await page.locator('#category_compatibility .category_label').click();
@@ -263,6 +266,7 @@ async function testLayout() {
     assert(await page.isEnabled('#uninstall_all'));
     assert(!(await page.isVisible('#install_all')));
     await page.locator('.item').filter({hasText:'Installed'}).click();
+    assert(await page.isVisible('aside .mod_update'));
     await page.getByRole('button',{name:'Remove from game'}).click();
     await page.waitForFunction(()=>window.reports.some(text=>text.startsWith('Removed mining.pak')));
     assert.equal(await page.locator('.item').filter({hasText:'Installed'}).count(),0);
@@ -299,7 +303,7 @@ async function testLayout() {
       await page.click('#'+control);
     }
     assert.deepEqual(await page.evaluate(()=>window.reports),[
-      'Original IMM\nInstalled version 2.5.2','Original IMM 2.5.2 is up to date.','Louxav IMM 0.0.43 is up to date.'
+      'Original IMM\nInstalled version 2.5.2','Original IMM 2.5.2 is up to date.','Louxav IMM 0.0.44 is up to date.'
     ]);
     await page.setViewportSize({width:1200,height:700});
     await page.click('#game');

@@ -121,8 +121,11 @@ function wrongCatalogFile(item) {
   return item.name.toLowerCase()==='eye colors expanded!' &&
     Object.values(item.downloads||{}).some(url=>/^more drop ship slots[._]/i.test(downloadName(url)));
 }
+function versionlessPackage(name){
+  return packageName(name).replace(/[_ -]v\d+(?:\.\d+)*(?:[_ -]w\d+)?(?=[_ -]|\.pak$)/i,'');
+}
 function matchPackages(data) {
-  const local=new Map(), catalog=new Map();
+  const local=new Map(), catalog=new Map(), versionless=new Map();
   function register(map,name,item) {
     if (!name) return;
     const key=packageName(name);
@@ -137,7 +140,9 @@ function matchPackages(data) {
   for (const item of data.catalog) {
     item.installed=null;
     if (wrongCatalogFile(item)) continue;
-    register(catalog,downloadName(item.downloads.pak),item);
+    const pak=downloadName(item.downloads.pak);
+    register(catalog,pak,item);
+    if(pak)register(versionless,versionlessPackage(pak),item);
     for (const type of ['exmodz','exmod']) {
       const name=downloadName(item.downloads[type]);
       if (name) register(catalog,name.replace(/\.exmodz?$/i,'_P.pak'),item);
@@ -146,16 +151,43 @@ function matchPackages(data) {
   return data.packages.map(file=>{
     const key=packageName(file.name);
     const saved=local.get(key);
-    const receipt=file.origin;
+    const receipt=file.origin?.id||file.origin;
+    const parsed=key.match(/(?:^|[_ -])v(\d+(?:\.\d+)*)(?=[_ -]|\.pak$)/i);
+    file.version=file.origin?.version||parsed?.[1]||saved?.version;
     const known=receipt && data.catalog.find(item=>modId(item)===receipt);
-    const mod=saved?saved.catalog_item:known||catalog.get(key);
+    const mod=known||saved?.catalog_item||catalog.get(key)||(parsed&&versionless.get(versionlessPackage(key)));
     const linked=saved||data.local.find(item=>mod && item.catalog_item===mod);
     if (linked) linked.installed=file;
     if (mod) mod.installed=file;
     const match=linked||mod;
-    return {name:file.name.replace(/\.disabled$/i,''),image:match?.image,package:file,
+    return {name:file.name.replace(/\.disabled$/i,''),image:match?.image,package:file,catalog_item:mod,readme:match?.readme,localReadme:linked?.localReadme,key:linked?.key,
       description:key.startsWith('imm_merged_mod')?'Merged game package. Removing it affects all bundled mods.':
         match?.description||'Installed game package.'};
   });
 }
 if (typeof module!=='undefined') Object.assign(module.exports,{matchPackages,modId,wrongCatalogFile});
+
+function newerVersion(candidate,current) {
+  const parts=value=>/^v?\d+(?:\.\d+)*$/i.test(String(value).trim())?
+    String(value).trim().replace(/^v/i,'').split('.').map(Number):null;
+  const next=parts(candidate),old=parts(current);
+  if(!next||!old)return false;
+  for(let i=0;i<Math.max(next.length,old.length);i++){
+    const diff=(next[i]||0)-(old[i]||0);
+    if(diff)return diff>0;
+  }
+  return false;
+}
+
+function updatePlan(item,data) {
+  const mod=item.catalog_item||(item.document_id?item:null);
+  if(item.package?.name.toLowerCase().startsWith('imm_merged_mod'))return;
+  if(!mod?.document_id||wrongCatalogFile(mod)||!Object.keys(mod.downloads).length)return;
+  const local=data.local.find(entry=>entry.catalog_item===mod);
+  const file=item.package||mod.installed;
+  const key=!item.package&&local&&newerVersion(mod.version,local.version)?local.key:undefined;
+  const include_game=item.package||item===mod;
+  const installed=include_game&&file&&newerVersion(mod.version,file.version)?file:undefined;
+  if(key||installed)return {mod,key,installed};
+}
+if(typeof module!=='undefined') Object.assign(module.exports,{newerVersion,updatePlan});

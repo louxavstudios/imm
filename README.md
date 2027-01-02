@@ -1,4 +1,4 @@
-# IMM
+# Icarus Launcher
 
 A modern Windows app by [Louxav Studio](https://louxav.com) for browsing and organizing Icarus mods. It works alongside [Jimk72's original Icarus Mod Manager](https://github.com/Jimk72/Icarus_Software), using its existing mod library and catalog.
 
@@ -9,12 +9,14 @@ Built with [EDK by Ecxo Interactive](https://github.com/ecxogames/edk).
 [Download the latest Windows installer](https://github.com/louxavstudios/imm/releases/latest)
 
 1. Install Icarus and run the Louxav IMM installer.
-2. Open IMM. It looks for an existing copy of Jimk72's manager. If needed, approve the automatic download or choose an existing folder.
+2. Open Icarus Launcher. It looks for an existing copy of Jimk72's manager. If needed, approve the automatic download or choose an existing folder.
 3. IMM looks for Icarus in Steam libraries and asks for the game folder if necessary.
 
 Requires 64-bit Windows and Microsoft Edge WebView2 Runtime. No GitHub account, sign-in, or separate programming tools are necessary. The installer is unsigned, so Windows may display a security warning.
 
 ## Managing mods
+
+The launcher opens the cached list and refreshes the online catalog on startup. Select **Update** in Browse Mods, Library or Installed Mods to replace outdated copies. Review the filenames before confirming. A backup is kept under %LOCALAPPDATA%/Louxav/IMM/Mod Backups. **Readme** opens in the details panel. The executable and shortcuts use Icarus Launcher while the installation folder remains IMM.
 
 - **Browse Mods** lets you add a mod to your library or install it straight into Icarus. Star mods for later and use the star above the list to see your favourites across all weeks.
 - **Installed Mods** lists the game’s PAK files. You can disable, enable or remove a package without losing the saved mod.
